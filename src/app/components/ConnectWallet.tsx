@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useConnect } from 'wagmi'
 import { walletConnectEnabled, pulsechain } from '@/config/wagmi'
 
@@ -14,8 +15,9 @@ type WalletDef = {
   name: string
   match: string[] // substrings matched against connector id/name
   installUrl: string
-  tile: string // tile background
-  glyph: string // short mark shown when no real icon is available
+  icon: string // official wallet logo, stored locally in public/wallets/
+  fullBleed?: boolean // logo already carries its own background
+  featured?: boolean
 }
 
 // Only wallets that can add/use the PulseChain custom network are
@@ -25,30 +27,33 @@ type WalletDef = {
 const EXCLUDED = ['binance', 'tronlink', 'tron']
 
 const WALLETS: WalletDef[] = [
-  { name: 'MetaMask', match: ['metamask'], installUrl: 'https://metamask.io/download/', tile: 'linear-gradient(135deg,#f6851b,#e2761b)', glyph: 'M' },
-  { name: 'Rabby Wallet', match: ['rabby'], installUrl: 'https://rabby.io/', tile: 'linear-gradient(135deg,#7084ff,#4b5bdb)', glyph: 'R' },
-  { name: 'Trust Wallet', match: ['trust'], installUrl: 'https://trustwallet.com/download', tile: 'linear-gradient(135deg,#3375bb,#1e4f82)', glyph: 'T' },
-  { name: 'OKX Wallet', match: ['okx', 'okex'], installUrl: 'https://www.okx.com/web3', tile: 'linear-gradient(135deg,#3a3a3a,#111)', glyph: 'O' },
-  { name: 'Phantom', match: ['phantom'], installUrl: 'https://phantom.com/download', tile: 'linear-gradient(135deg,#ab9ff2,#7c6bd9)', glyph: 'P' },
-  { name: 'Rainbow', match: ['rainbow'], installUrl: 'https://rainbow.me/', tile: 'linear-gradient(135deg,#ff5a8a,#7c3aed)', glyph: 'R' },
-  { name: 'TokenPocket', match: ['tokenpocket'], installUrl: 'https://www.tokenpocket.pro/en/download/app', tile: 'linear-gradient(135deg,#2980fe,#1b4fd8)', glyph: 'T' },
+  { name: 'MetaMask', match: ['metamask'], installUrl: 'https://metamask.io/download/', icon: '/wallets/metamask.svg', featured: true },
+  { name: 'Rabby Wallet', match: ['rabby'], installUrl: 'https://rabby.io/', icon: '/wallets/rabby.png' },
+  { name: 'Trust Wallet', match: ['trust'], installUrl: 'https://trustwallet.com/download', icon: '/wallets/trust.png' },
+  { name: 'OKX Wallet', match: ['okx', 'okex'], installUrl: 'https://www.okx.com/web3', icon: '/wallets/okx.png', fullBleed: true },
+  { name: 'Phantom', match: ['phantom'], installUrl: 'https://phantom.com/download', icon: '/wallets/phantom.svg' },
+  { name: 'Rainbow', match: ['rainbow'], installUrl: 'https://rainbow.me/', icon: '/wallets/rainbow.png', fullBleed: true },
+  { name: 'TokenPocket', match: ['tokenpocket'], installUrl: 'https://www.tokenpocket.pro/en/download/app', icon: '/wallets/tokenpocket.png', fullBleed: true },
 ]
 
 const CSS = `
 .cw-overlay{position:fixed;inset:0;z-index:10000;background:rgba(4,2,10,.66);backdrop-filter:blur(10px) saturate(1.2);display:flex;align-items:center;justify-content:center;padding:16px;animation:cw-fade .16s ease}
 @keyframes cw-fade{from{opacity:0}to{opacity:1}}
 @keyframes cw-pop{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
-.cw-card{width:100%;max-width:348px;max-height:min(92vh,720px);display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(26,15,48,.98),rgba(12,7,26,.98));border:1px solid var(--accent-border);border-radius:24px;box-shadow:0 32px 90px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);color:var(--text-primary);font-family:var(--font-inter),Inter,sans-serif;animation:cw-pop .18s ease;overflow:hidden}
-.cw-head{position:relative;display:flex;align-items:center;justify-content:center;padding:18px 52px 12px}
+.cw-card{width:100%;max-width:348px;max-height:min(90dvh,720px);display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(26,15,48,.98),rgba(12,7,26,.98));border:1px solid var(--accent-border);border-radius:24px;box-shadow:0 32px 90px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);color:var(--text-primary);font-family:var(--font-inter),Inter,sans-serif;animation:cw-pop .18s ease;overflow:hidden}
+.cw-head{flex:none;position:relative;display:flex;align-items:center;justify-content:center;padding:18px 52px 12px}
 .cw-title{font-size:16.5px;font-weight:750;letter-spacing:-.01em;text-align:center}
 .cw-iconbtn{position:absolute;top:12px;width:32px;height:32px;border-radius:999px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text-muted);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;transition:background .14s,color .14s}
 .cw-iconbtn:hover{background:var(--bg-item-hover);color:var(--text-primary)}
-.cw-list{overflow-y:auto;padding:6px 12px 10px;scrollbar-width:thin}
+.cw-list{flex:1;min-height:0;overflow-y:auto;padding:6px 12px 10px;scrollbar-width:thin}
 .cw-row{display:flex;width:100%;align-items:center;gap:12px;padding:10px;border:none;border-radius:16px;background:transparent;color:var(--text-primary);cursor:pointer;text-align:left;transition:background .13s}
 .cw-row:hover:not(:disabled){background:var(--bg-item-hover)}
 .cw-row:disabled{opacity:.55;cursor:default}
-.cw-tile{width:40px;height:40px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#fff;overflow:hidden}
-.cw-tile img{width:100%;height:100%;object-fit:cover}
+.cw-tile{width:40px;height:40px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:#fff;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid var(--border)}
+.cw-tile img{width:100%;height:100%;object-fit:contain;padding:5px;box-sizing:border-box}
+.cw-tile.full img{padding:0;object-fit:cover}
+.cw-row.featured{background:var(--accent-bg);border:1px solid var(--accent-border)}
+.cw-row.featured:hover:not(:disabled){background:var(--bg-item-hover)}
 .cw-name{flex:1;min-width:0;font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cw-badge{flex:none;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;padding:3px 7px;border-radius:999px;border:1px solid var(--border-strong);color:var(--text-muted)}
 .cw-badge.green{color:var(--green);border-color:rgba(34,201,138,.4);background:rgba(34,201,138,.1)}
@@ -58,7 +63,7 @@ const CSS = `
 .cw-search:focus{border-color:var(--accent-border)}
 .cw-note{margin:2px 4px 8px;font-size:12px;line-height:1.55;color:var(--text-muted)}
 .cw-error{margin:2px 4px 8px;font-size:12px;line-height:1.55;color:var(--danger)}
-.cw-foot{padding:12px 16px 16px;border-top:1px solid var(--border-subtle);text-align:center}
+.cw-foot{flex:none;padding:12px 16px 16px;border-top:1px solid var(--border-subtle);text-align:center}
 .cw-legal{font-size:11.5px;color:var(--text-faint)}
 .cw-legal a{color:var(--text-muted);text-decoration:none}
 .cw-legal a:hover{color:var(--text-primary);text-decoration:underline}
@@ -146,7 +151,7 @@ export default function ConnectWallet({
         onClick={() => { setOpen(true); setHelp(false); setSearching(false); setQuery('') }}>
         {isPending ? 'Connecting…' : label}
       </button>
-      {open && (
+      {open && typeof document !== 'undefined' && createPortal(
         <div className="cw-overlay" onClick={() => setOpen(false)}>
           <style>{CSS}</style>
           <div className="cw-card" role="dialog" aria-modal="true" aria-label="Connect Wallet"
@@ -176,7 +181,7 @@ export default function ConnectWallet({
               {showWc && (
                 <button className="cw-row" disabled={!wcConnector || isPending}
                   onClick={() => wcConnector && pick(wcConnector)}>
-                  <span className="cw-tile" style={{ background: 'linear-gradient(135deg,#3b99fc,#1a6fd4)' }}>W</span>
+                  <span className="cw-tile"><img src="/wallets/walletconnect.png" alt="" /></span>
                   <span className="cw-name">WalletConnect</span>
                   {pendingUid === wcConnector?.uid
                     ? <span className="cw-spin" />
@@ -192,12 +197,10 @@ export default function ConnectWallet({
               )}
 
               {visibleRows.map(row => (
-                <button key={row.name} className="cw-row" disabled={isPending}
+                <button key={row.name} className={'cw-row' + (row.featured ? ' featured' : '')} disabled={isPending}
                   onClick={() => pickWallet(row)}>
-                  <span className="cw-tile" style={{ background: row.tile }}>
-                    {row.connector?.icon
-                      ? <img src={row.connector.icon} alt="" />
-                      : row.glyph}
+                  <span className={'cw-tile' + (row.fullBleed ? ' full' : '')}>
+                    <img src={row.icon} alt="" />
                   </span>
                   <span className="cw-name">{row.name}</span>
                   {pendingUid === row.connector?.uid && row.connector
@@ -212,8 +215,10 @@ export default function ConnectWallet({
               {visibleOther.map(c => (
                 <button key={c.uid} className="cw-row" disabled={isPending}
                   onClick={() => pick(c)}>
-                  <span className="cw-tile" style={{ background: 'var(--accent-gradient)' }}>
-                    {c.icon ? <img src={c.icon} alt="" /> : (c.name?.[0] ?? 'W')}
+                  <span className="cw-tile">
+                    {c.icon
+                      ? <img src={c.icon} alt="" />
+                      : <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4" /><path d="M3 5v14a2 2 0 0 0 2 2h16v-5" /><path d="M18 12a2 2 0 0 0 0 4h4v-4Z" /></svg>}
                   </span>
                   <span className="cw-name">{c.id === 'injected' ? 'Browser wallet' : c.name}</span>
                   {pendingUid === c.uid
@@ -247,7 +252,8 @@ export default function ConnectWallet({
               <span className="cw-pill">Port369 · PulseChain 369</span>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )
