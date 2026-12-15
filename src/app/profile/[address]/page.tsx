@@ -98,7 +98,6 @@ const CSS = `
 const TOTAL_SUPPLY = 1_000_000_000
 const IPFS_GW = 'https://gateway.pinata.cloud/ipfs/'
 const MAX_TOKENS = 100
-const GRAD = 10000
 
 type Row = {
   address: string; name: string; symbol: string; creator: string
@@ -184,16 +183,17 @@ export default function ProfilePage() {
     try {
       const out = await Promise.all(list.map(async (addr): Promise<Row | null> => {
         try {
-          const [info, price, bal] = await Promise.all([
+          const [info, price, bal, milestoneRaw] = await Promise.all([
             client.readContract({ address: BONDING_CURVE_ADDRESS, abi: BONDING_CURVE_ABI, functionName: 'getTokenInfo', args: [addr] }) as Promise<any>,
             client.readContract({ address: BONDING_CURVE_ADDRESS, abi: BONDING_CURVE_ABI, functionName: 'currentPrice', args: [addr] }) as Promise<bigint>,
             client.readContract({ address: addr, abi: erc20Abi, functionName: 'balanceOf', args: [owner] }) as Promise<bigint>,
+            client.readContract({ address: BONDING_CURVE_ADDRESS, abi: BONDING_CURVE_ABI, functionName: 'milestone', args: [addr] }) as Promise<bigint>,
           ])
           const isCreator = String(info.creator).toLowerCase() === owner.toLowerCase()
           if (bal === BigInt(0) && !isCreator) return null
 
-          // same calculation as the token page: reserve PLS / graduation target
-          const milestone = Math.min(100, (num(info.reservePLS) / GRAD) * 100)
+          // progress percent straight from the contract milestone
+          const milestone = Math.min(100, Number(milestoneRaw))
 
           let imgSrc = ''
           const uri: string | undefined = info.metaURI

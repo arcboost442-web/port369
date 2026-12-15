@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import {
   useAccount,
@@ -72,10 +72,19 @@ const CSS = `
 .tp .price-unit{font-size:13px;color:var(--text2);font-weight:600;margin-left:6px;letter-spacing:0;}
 .tp .price-ath{font-size:11px;color:var(--text3);}
 .tp .chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);padding:16px;margin-bottom:12px;}
-.tp .chart-area{height:240px;}
-.tp .chart-svg{width:100%;height:100%;}
-.tp .chart-empty{height:100%;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text3);}
-.tp .chart-title{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;}
+.tp .chart-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+.tp .chart-title{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;}
+.tp .tf-group{display:flex;gap:4px;}
+.tp .tf-btn{font-size:11px;font-weight:600;padding:4px 9px;border-radius:5px;cursor:pointer;color:var(--text3);border:1px solid transparent;background:transparent;font-family:var(--font-inter),Inter,sans-serif;transition:color .13s;}
+.tp .tf-btn:hover{color:var(--text2);}
+.tp .tf-btn.active{background:var(--bg3);color:var(--text);border-color:var(--border);}
+.tp .chart-wrap{position:relative;overflow:hidden;}
+.tp .chart-svg{display:block;width:100%;}
+.tp .chart-empty{height:260px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text3);text-align:center;padding:0 12px;}
+.tp .chart-tip{position:absolute;top:8px;z-index:2;pointer-events:none;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:8px 10px;font-size:11px;min-width:150px;box-shadow:var(--glass-shadow);}
+.tp .chart-tip-time{font-weight:700;color:var(--text);margin-bottom:5px;white-space:nowrap;}
+.tp .chart-tip-row{display:flex;justify-content:space-between;gap:16px;color:var(--text3);line-height:1.55;}
+.tp .chart-tip-row span:last-child{color:var(--text2);font-family:var(--font-mono),ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;}
 .tp .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px;}
 .tp .sc{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);padding:14px 16px;}
 .tp .sc-label{font-size:10px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
@@ -157,11 +166,10 @@ const CSS = `
 `
 
 const TOTAL_SUPPLY = 1_000_000_000
-const GRAD = 10_000_000_000
 const ZERO = '0x0000000000000000000000000000000000000000'
 const IPFS_GW = 'https://gateway.pinata.cloud/ipfs/'
 
-type Trade = { type: 'buy' | 'sell'; pls: number; tokens: number; price: number; wallet: string; block: bigint; idx: number }
+type Trade = { type: 'buy' | 'sell'; pls: number; tokens: number; price: number; wallet: string; block: bigint; idx: number; time: number }
 
 function toWei(v: string): bigint | undefined {
   try { if (!v || Number(v) <= 0) return undefined; return parseUnits(v, 18) } catch { return undefined }
@@ -193,6 +201,224 @@ function agoFull(s: number) {
   return m + (m === 1 ? ' minute ago' : ' minutes ago')
 }
 function addrHue(a?: string) { return a ? parseInt(a.slice(2, 6), 16) % 360 : 200 }
+
+// ── Candlestick chart ─────────────────────────────────────────────────────────
+// OHLC candles aggregated client-side from on-chain trade events. Trade times
+// are real block timestamps fetched from the RPC (see loadTrades); trades
+// whose block timestamp could not be loaded (time = 0) are excluded here.
+type Candle = { t: number; o: number; h: number; l: number; c: number; v: number; n: number }
+const TIMEFRAMES = [
+  { label: '1m', secs: 60 },
+  { label: '5m', secs: 300 },
+  { label: '15m', secs: 900 },
+  { label: '1h', secs: 3600 },
+] as const
+
+function fmtPrice(p: number) {
+  if (!Number.isFinite(p) || p === 0) return '0'
+  if (p >= 1000) return fmt(p, 0)
+  if (p >= 1) return p.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')
+  if (p >= 0.0001) return p.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')
+  if (p >= 0.00000001) return p.toFixed(8).replace(/0+$/, '').replace(/\.$/, '')
+  return p.toExponential(2)
+}
+function fmtAxisTime(t: number, tf: number) {
+  const d = new Date(t * 1000)
+  const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return tf >= 3600
+    ? d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' + hm
+    : hm
+}
+function fmtTipTime(t: number) {
+  return new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+function CandleChart({ trades }: { trades: Trade[] }) {
+  const [tf, setTf] = useState<number>(300)
+  const [hover, setHover] = useState<number | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(320)
+
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth || 320))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const timed = useMemo(() => trades.filter(t => t.price > 0 && t.time > 0), [trades])
+
+  // Visible window: last 24–120 buckets ending at the latest trade bucket.
+  // Empty buckets inside the window render as flat candles at the previous
+  // close (volume 0) so the time axis stays true.
+  const visible = useMemo<(Candle | null)[]>(() => {
+    if (timed.length === 0) return []
+    const buckets = new Map<number, Candle>()
+    for (const t of timed) {
+      const key = Math.floor(t.time / tf) * tf
+      const b = buckets.get(key)
+      if (b) {
+        b.h = Math.max(b.h, t.price); b.l = Math.min(b.l, t.price)
+        b.c = t.price; b.v += t.pls; b.n += 1
+      } else {
+        buckets.set(key, { t: key, o: t.price, h: t.price, l: t.price, c: t.price, v: t.pls, n: 1 })
+      }
+    }
+    const keys = [...buckets.keys()].sort((a, b) => a - b)
+    const first = keys[0], last = keys[keys.length - 1]
+    const total = Math.round((last - first) / tf) + 1
+    const count = Math.min(120, Math.max(24, total))
+    const start = last - (count - 1) * tf
+    let prevClose: number | null = null
+    for (const k of keys) if (k < start) prevClose = buckets.get(k)!.c
+    const out: (Candle | null)[] = []
+    for (let i = 0; i < count; i++) {
+      const t = start + i * tf
+      const b = buckets.get(t)
+      if (b) { out.push(b); prevClose = b.c }
+      else if (prevClose !== null) out.push({ t, o: prevClose, h: prevClose, l: prevClose, c: prevClose, v: 0, n: 0 })
+      else out.push(null)
+    }
+    return out
+  }, [timed, tf])
+
+  const head = (
+    <div className="chart-head">
+      <span className="chart-title">Price · PLS</span>
+      <div className="tf-group">
+        {TIMEFRAMES.map(f => (
+          <button key={f.label} className={'tf-btn' + (tf === f.secs ? ' active' : '')}
+            onClick={() => { setTf(f.secs); setHover(null) }}>{f.label}</button>
+        ))}
+      </div>
+    </div>
+  )
+
+  if (timed.length === 0) {
+    return (
+      <div className="chart-card">
+        {head}
+        <div className="chart-empty">
+          {trades.length === 0
+            ? 'Chart appears after the first trades'
+            : 'Chart unavailable — block timestamps could not be loaded'}
+        </div>
+      </div>
+    )
+  }
+
+  const H = 260, axisR = 68, axisB = 24, top = 10
+  const plotW = Math.max(60, width - axisR - 8)
+  const plotH = H - axisB - top
+  const volH = Math.round(plotH * 0.16)
+  const priceH = plotH - volH - 6
+  const volBase = top + priceH + 6 + volH
+
+  const present = visible.filter((c): c is Candle => c !== null)
+  let mn = Math.min(...present.map(c => c.l))
+  let mx = Math.max(...present.map(c => c.h))
+  if (mx === mn) { const pad = mx * 0.02 || 1e-12; mn -= pad; mx += pad }
+  else { const pad = (mx - mn) * 0.08; mn -= pad; mx += pad }
+  const maxVol = Math.max(...present.map(c => c.v), 0)
+  const lastCandle = [...present].reverse().find(c => c.n > 0) ?? present[present.length - 1]
+  const lastUp = lastCandle.c >= lastCandle.o
+
+  const step = plotW / visible.length
+  const candleW = Math.max(1, Math.min(14, step * 0.65))
+  const xC = (i: number) => (i + 0.5) * step
+  const y = (p: number) => top + ((mx - p) / (mx - mn)) * priceH
+  const ticks = [0, 1, 2, 3, 4].map(i => mn + ((mx - mn) * i) / 4)
+  const tickEvery = Math.max(1, Math.ceil(visible.length / 4))
+  const hovered = hover !== null ? visible[hover] : null
+
+  function onMove(clientX: number, el: SVGSVGElement) {
+    const rect = el.getBoundingClientRect()
+    const i = Math.floor((clientX - rect.left) / step)
+    setHover(Math.max(0, Math.min(visible.length - 1, i)))
+  }
+
+  return (
+    <div className="chart-card">
+      {head}
+      <div className="chart-wrap" ref={wrapRef}>
+        <svg className="chart-svg" width={width} height={H} role="img" aria-label="Candlestick price chart"
+          onMouseMove={e => onMove(e.clientX, e.currentTarget)}
+          onMouseLeave={() => setHover(null)}
+          onTouchStart={e => onMove(e.touches[0].clientX, e.currentTarget)}
+          onTouchMove={e => onMove(e.touches[0].clientX, e.currentTarget)}
+          onTouchEnd={() => setHover(null)}>
+          {/* grid + price axis */}
+          {ticks.map((p, i) => (
+            <g key={i}>
+              <line x1={0} y1={y(p)} x2={plotW} y2={y(p)} stroke="var(--border)" strokeWidth={1} />
+              <text x={plotW + 6} y={y(p) + 3} fontSize={9.5} fill="var(--text3)"
+                fontFamily="var(--font-mono),ui-monospace,monospace">{fmtPrice(p)}</text>
+            </g>
+          ))}
+          {/* volume + candles */}
+          {visible.map((c, i) => {
+            if (!c) return null
+            const up = c.c >= c.o
+            const col = up ? 'var(--green)' : 'var(--red)'
+            const bodyTop = y(Math.max(c.o, c.c))
+            const bodyH = Math.max(1, Math.abs(y(c.o) - y(c.c)))
+            const vH = maxVol > 0 ? (c.v / maxVol) * volH : 0
+            return (
+              <g key={c.t}>
+                {vH > 0 && <rect x={xC(i) - candleW / 2} y={volBase - vH} width={candleW} height={vH} fill={col} opacity={0.35} />}
+                <line x1={xC(i)} y1={y(c.h)} x2={xC(i)} y2={y(c.l)} stroke={col} strokeWidth={1} />
+                <rect x={xC(i) - candleW / 2} y={bodyTop} width={candleW} height={bodyH} fill={col} />
+              </g>
+            )
+          })}
+          {/* last price line */}
+          <line x1={0} y1={y(lastCandle.c)} x2={plotW} y2={y(lastCandle.c)}
+            stroke={lastUp ? 'var(--green)' : 'var(--red)'} strokeWidth={1} strokeDasharray="4 4" opacity={0.7} />
+          <rect x={plotW + 2} y={Math.max(0, Math.min(H - axisB - 16, y(lastCandle.c) - 8))}
+            width={axisR - 4} height={16} rx={3} fill={lastUp ? 'var(--green)' : 'var(--red)'} />
+          <text x={plotW + axisR / 2} y={Math.max(0, Math.min(H - axisB - 16, y(lastCandle.c) - 8)) + 11.5}
+            fontSize={9.5} fontWeight={700} textAnchor="middle" fill={lastUp ? '#0C0C0E' : '#fff'}
+            fontFamily="var(--font-mono),ui-monospace,monospace">{fmtPrice(lastCandle.c)}</text>
+          {/* time axis */}
+          {visible.map((c, i) => {
+            if (!c || i % tickEvery !== 0) return null
+            return (
+              <text key={'t' + c.t} x={Math.max(24, Math.min(plotW - 24, xC(i)))} y={H - 6}
+                fontSize={9.5} textAnchor="middle" fill="var(--text3)"
+                fontFamily="var(--font-mono),ui-monospace,monospace">{fmtAxisTime(c.t, tf)}</text>
+            )
+          })}
+          {/* crosshair */}
+          {hover !== null && hovered && (
+            <g>
+              <line x1={xC(hover)} y1={top} x2={xC(hover)} y2={volBase} stroke="var(--text3)" strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
+              <circle cx={xC(hover)} cy={y(hovered.c)} r={3} fill="var(--text)" />
+            </g>
+          )}
+        </svg>
+        {hover !== null && hovered && (
+          <div className="chart-tip" style={{
+            left: xC(hover),
+            transform: xC(hover) > width * 0.55 ? 'translateX(calc(-100% - 12px))' : 'translateX(12px)',
+          }}>
+            <div className="chart-tip-time">{fmtTipTime(hovered.t)} · {TIMEFRAMES.find(f => f.secs === tf)?.label}</div>
+            {hovered.n === 0
+              ? <div className="chart-tip-row"><span>No trades</span><span>{fmtPrice(hovered.c)} PLS</span></div>
+              : <>
+                  <div className="chart-tip-row"><span>Open</span><span>{fmtPrice(hovered.o)}</span></div>
+                  <div className="chart-tip-row"><span>High</span><span>{fmtPrice(hovered.h)}</span></div>
+                  <div className="chart-tip-row"><span>Low</span><span>{fmtPrice(hovered.l)}</span></div>
+                  <div className="chart-tip-row"><span>Close</span><span>{fmtPrice(hovered.c)}</span></div>
+                  <div className="chart-tip-row"><span>Volume</span><span>{fmt(hovered.v, 2)} PLS</span></div>
+                  <div className="chart-tip-row"><span>Trades</span><span>{hovered.n}</span></div>
+                </>}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 // ── Copy icon button ──────────────────────────────────────────────────────────
 function CopyBtn({ text }: { text: string }) {
@@ -335,11 +561,13 @@ export default function TokenDetail() {
   const [filter, setFilter] = useState<'all' | 'buy' | 'sell' | 'mine'>('all')
   const [trades, setTrades] = useState<Trade[]>([])
   const [headBlock, setHeadBlock] = useState<bigint>(BigInt(0))
+  const blockTimes = useRef(new Map<string, number>())
 
   const common = { address: BONDING_CURVE_ADDRESS, abi: BONDING_CURVE_ABI } as const
 
   const { data: info, refetch: refetchInfo } = useReadContract({ ...common, functionName: 'getTokenInfo', args: [tokenAddr] })
   const { data: price, refetch: refetchPrice } = useReadContract({ ...common, functionName: 'currentPrice', args: [tokenAddr], query: { enabled: !!info && info.tokenAddr !== ZERO } })
+  const { data: milestone, refetch: refetchMilestone } = useReadContract({ ...common, functionName: 'milestone', args: [tokenAddr], query: { enabled: !!info && info.tokenAddr !== ZERO } })
   const { data: bal, refetch: refetchBal } = useReadContract({
     address: tokenAddr, abi: erc20Abi, functionName: 'balanceOf', args: [address as `0x${string}`],
     query: { enabled: !!address && !!info && info.tokenAddr !== ZERO },
@@ -372,24 +600,40 @@ export default function TokenDetail() {
             client.getContractEvents({ ...common, eventName: 'TokensSold', args: { tokenAddr }, fromBlock: from, toBlock: head }),
           ])
           const list: Trade[] = []
-          for (const l of b) { const pls = num(l.args.plsIn), tk = num(l.args.tokensOut); list.push({ type: 'buy', pls, tokens: tk, price: tk ? pls / tk : 0, wallet: String(l.args.buyer), block: l.blockNumber ?? BigInt(0), idx: l.logIndex ?? 0 }) }
-          for (const l of s) { const pls = num(l.args.plsOut), tk = num(l.args.tokensIn); list.push({ type: 'sell', pls, tokens: tk, price: tk ? pls / tk : 0, wallet: String(l.args.seller), block: l.blockNumber ?? BigInt(0), idx: l.logIndex ?? 0 }) }
+          for (const l of b) { const pls = num(l.args.plsIn), tk = num(l.args.tokensOut); list.push({ type: 'buy', pls, tokens: tk, price: tk ? pls / tk : 0, wallet: String(l.args.buyer), block: l.blockNumber ?? BigInt(0), idx: l.logIndex ?? 0, time: 0 }) }
+          for (const l of s) { const pls = num(l.args.plsOut), tk = num(l.args.tokensIn); list.push({ type: 'sell', pls, tokens: tk, price: tk ? pls / tk : 0, wallet: String(l.args.seller), block: l.blockNumber ?? BigInt(0), idx: l.logIndex ?? 0, time: 0 }) }
           list.sort((x, y) => x.block === y.block ? x.idx - y.idx : x.block < y.block ? -1 : 1)
-          setTrades(list); return
+          // Trade events carry no timestamp, only the block number. Resolve
+          // real block timestamps from the RPC (cached across reloads) so
+          // the candlestick chart buckets by true time. Show trades first,
+          // then fill times in; cap at the latest 600 uncached blocks so a
+          // very active token cannot hammer the public RPC.
+          const applyTimes = () => list.map(t => ({ ...t, time: blockTimes.current.get(t.block.toString()) ?? 0 }))
+          setTrades(applyTimes())
+          const missing = [...new Set(list.map(t => t.block.toString()))]
+            .filter(bn => !blockTimes.current.has(bn)).slice(-600)
+          for (let i = 0; i < missing.length; i += 25) {
+            await Promise.allSettled(missing.slice(i, i + 25).map(async bn => {
+              const blk = await client.getBlock({ blockNumber: BigInt(bn) })
+              blockTimes.current.set(bn, Number(blk.timestamp))
+            }))
+          }
+          if (missing.length > 0) setTrades(applyTimes())
+          return
         } catch {}
       }
     } catch {}
   }, [client, tokenAddr])
 
   useEffect(() => { loadTrades(); const t = setInterval(loadTrades, 20000); return () => clearInterval(t) }, [loadTrades])
-  useEffect(() => { if (isSuccess) { refetchInfo(); refetchPrice(); refetchBal(); loadTrades(); setAmt('') } }, [isSuccess])
+  useEffect(() => { if (isSuccess) { refetchInfo(); refetchPrice(); refetchMilestone(); refetchBal(); loadTrades(); setAmt('') } }, [isSuccess])
 
   const notFound = info && info.tokenAddr === ZERO
   const meta = fetchedMeta
   const reserve = num(info?.reservePLS)
   const sold = num(info?.tokensSold)
   const priceN = num(price)
-  const pct = Math.min(100, (reserve / GRAD) * 100)
+  const pct = Math.min(100, milestone !== undefined ? Number(milestone) : 0)
   const balN = num(bal)
   const graduated = !!info?.graduated
   const nowSec = Date.now() / 1000
@@ -417,16 +661,6 @@ export default function TokenDetail() {
   const canTrade = !!amtWei && !busy && !graduated && !overBalance && (mode === 'buy' ? !!tokensOut : !!plsOut)
   const shown = trades.filter(t => filter === 'all' || (filter === 'mine' ? !!address && t.wallet.toLowerCase() === address.toLowerCase() : t.type === filter)).slice().reverse().slice(0, 15)
 
-  const pts = trades.slice(-60).map(t => t.price)
-  let linePath = '', areaPath = '', lastPt = { x: 0, y: 0 }
-  if (pts.length >= 2) {
-    const mn = Math.min(...pts), mx = Math.max(...pts), span = mx - mn || 1
-    const coords = pts.map((p, i) => ({ x: (i / (pts.length - 1)) * 680, y: 185 - ((p - mn) / span) * 170 }))
-    linePath = coords.map((c, i) => (i ? 'L' : 'M') + c.x.toFixed(1) + ',' + c.y.toFixed(1)).join(' ')
-    areaPath = linePath + ' L680,200 L0,200Z'
-    lastPt = coords[coords.length - 1]
-  }
-
   const sellPercent = (p: number) => { if (!bal) return; setAmt(formatUnits((bal * BigInt(p)) / BigInt(100), 18)) }
 
   return (
@@ -451,25 +685,7 @@ export default function TokenDetail() {
                 {ath > 0 && <span className="price-ath">ATH {ath.toFixed(8)} PLS</span>}
               </div>
 
-              <div className="chart-card">
-                <div className="chart-title">Price per trade</div>
-                <div className="chart-area">
-                  {pts.length >= 2 ? (
-                    <svg className="chart-svg" viewBox="0 0 680 200" preserveAspectRatio="none">
-                      <defs>
-                        <linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#D946EF" stopOpacity=".24"/><stop offset="100%" stopColor="#EC4899" stopOpacity="0"/></linearGradient>
-                        <linearGradient id="cl" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#8B5CF6"/><stop offset="55%" stopColor="#D946EF"/><stop offset="100%" stopColor="#EC4899"/></linearGradient>
-                      </defs>
-                      {[40,80,120,160].map(y => <line key={y} x1="0" y1={y} x2="680" y2={y} stroke="var(--border)" strokeWidth="1"/>)}
-                      <path d={linePath} fill="none" stroke="url(#cl)" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
-                      <path d={areaPath} fill="url(#cf)"/>
-                      <circle cx={lastPt.x} cy={lastPt.y} r="3" fill="#EC4899"/>
-                    </svg>
-                  ) : (
-                    <div className="chart-empty">Chart appears after the first trades</div>
-                  )}
-                </div>
-              </div>
+              <CandleChart trades={trades} />
 
               <div className="stats-grid">
                 <div className="sc"><div className="sc-label">Market cap</div><div className="sc-val">{price ? fmtPls(priceN * TOTAL_SUPPLY) : '—'}</div><div className="sc-sub">{pct.toFixed(1)}% to graduation</div></div>
@@ -482,13 +698,13 @@ export default function TokenDetail() {
                 <div className="ms-head">
                   <div>
                     <div className="ms-title">Bonding curve progress</div>
-                    <div className="ms-sub">{graduated ? 'Graduated' : fmtPls(Math.max(0, GRAD - reserve)) + ' remaining to graduation'}</div>
+                    <div className="ms-sub">{graduated ? 'Graduated' : pct.toFixed(1) + '% to graduation'}</div>
                   </div>
                   <div className="ms-pct">{pct.toFixed(1)}%</div>
                 </div>
                 <div className="ms-bar-bg"><div className="ms-bar-fill" style={{ width: pct + '%' }}/></div>
-                <div className="ms-labs"><span>0 PLS</span><span>Graduation at {fmtPls(GRAD)}</span></div>
-                <div className="ms-note">When this token hits 100%, the bonding curve closes and its liquidity is set aside for a PulseChain DEX.</div>
+                <div className="ms-labs"><span>0%</span><span>Graduation</span></div>
+                <div className="ms-note">When this token hits 100%, it graduates: its liquidity migrates to PulseX, the LP tokens are burned, and trading continues on PulseX.</div>
               </div>
 
               <div className="trades-card">

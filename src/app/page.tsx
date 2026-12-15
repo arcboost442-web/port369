@@ -9,7 +9,6 @@ import Footer from './components/Footer'
 
 const IPFS_GW = 'https://gateway.pinata.cloud/ipfs/'
 const TOTAL_SUPPLY = 1_000_000_000
-const GRAD_TARGET = 10_000_000_000
 
 function ipfsToHttp(uri?: string) {
   if (!uri) return ''
@@ -249,7 +248,7 @@ function SafetyBadges({ token, compact = false }: { token: TokenData; compact?: 
 }
 
 // ─── contenders hero ──────────────────────────────────────────────────────────
-function ContendersHero({ tokens, gradTarget }: { tokens: TokenData[]; gradTarget: number }) {
+function ContendersHero({ tokens }: { tokens: TokenData[] }) {
   const active = tokens.filter(t => !t.graduated).sort((a, b) => b.milestone - a.milestone)
   const featured = active[0]
   const leaderboard = active.slice(0, 5)
@@ -263,10 +262,9 @@ function ContendersHero({ tokens, gradTarget }: { tokens: TokenData[]; gradTarge
           <div>
             <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Contenders</div>
             <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-              {featured.milestone >= 80 ? 'Almost graduating' : 'Closest to ' + fmtPls(gradTarget)}
+              {featured.milestone >= 80 ? 'Almost graduating' : 'Closest to graduation'}
             </div>
           </div>
-          <div className="pv-mono" style={{ fontSize: 10, color: 'var(--text-faint)' }}>Target {fmtPls(gradTarget)}</div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
@@ -309,7 +307,7 @@ function ContendersHero({ tokens, gradTarget }: { tokens: TokenData[]; gradTarge
       <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 14, overflow: 'hidden', boxShadow: 'var(--glass-shadow)', backdropFilter: 'blur(16px) saturate(1.25)' }}>
         <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>Contenders</span>
-          <span className="pv-mono" style={{ fontSize: 10, color: 'var(--text-faint)' }}>Closest to {fmtPls(gradTarget)}</span>
+          <span className="pv-mono" style={{ fontSize: 10, color: 'var(--text-faint)' }}>Closest to graduation</span>
         </div>
         {leaderboard.map((t, i) => (
           <a key={t.address} href={`/token/${t.address}`} style={{ textDecoration: 'none' }}>
@@ -562,12 +560,6 @@ export default function Home() {
     functionName: 'getTokensPaginated',
     args: [BigInt(0), BigInt(20)],
   })
-  const { data: defaultGradTarget } = useReadContract({
-    address: BONDING_CURVE_ADDRESS,
-    abi: BONDING_CURVE_ABI,
-    functionName: 'defaultGradTarget',
-  })
-  const gradTarget = defaultGradTarget ? num(defaultGradTarget) : GRAD_TARGET
   const { tokens, loading: tokensLoading } = useAllTokens(topTokens)
   const loading = tokensLoading && !listError
   return (
@@ -604,7 +596,7 @@ export default function Home() {
           </div>
         ) : (
           <>
-            <ContendersHero tokens={tokens} gradTarget={gradTarget} />
+            <ContendersHero tokens={tokens} />
             <TopByMcap tokens={tokens} />
             <TokenListSection tokens={tokens} />
           </>

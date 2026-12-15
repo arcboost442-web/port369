@@ -19,7 +19,7 @@ export default function DocsPage() {
         { id: 'launching', label: 'Launching a token' },
         { id: 'trading', label: 'Bonding curve trading' },
         { id: 'protection', label: 'Launch protection' },
-        { id: 'graduation', label: 'Graduation' },
+        { id: 'graduation', label: 'Graduation to PulseX' },
         { id: 'fees', label: 'Fees' },
         { id: 'contract', label: 'Contract' },
         { id: 'faq', label: 'FAQ' },
@@ -89,16 +89,20 @@ export default function DocsPage() {
         <strong>Cap 2%</strong> badges on their cards and token page.
       </p>
 
-      <h2 id="graduation">Graduation</h2>
+      <h2 id="graduation">Graduation to PulseX</h2>
       <p>
         Each token shows its bonding curve progress as a percentage. When the PLS reserve reaches
-        the <strong>graduation target</strong> — read from the contract (<code>defaultGradTarget</code>,
-        currently <strong>10B PLS</strong>) — the bonding curve closes, trading on the curve
-        stops, and the reserve is set aside for DEX liquidity on PulseChain.
+        the <strong>graduation target</strong>, the token graduates: trading on the bonding curve
+        closes, the liquidity is migrated to <strong>PulseX</strong> and a trading pool is
+        created there, and the <strong>LP tokens are burned</strong>. Burned LP tokens can never
+        be withdrawn by anyone — not the creator, and not the Port369 team — so the liquidity
+        stays in the PulseX pool permanently. Trading then continues on PulseX.
       </p>
       <div className="doc-note">
         Graduation is never guaranteed. Most meme tokens never reach the target, and a token that
-        does not graduate keeps trading on its curve — or goes to zero if demand disappears.
+        does not graduate keeps trading on its curve — or goes to zero if demand disappears. Even
+        after graduation the price can fall: burned LP locks the liquidity in place, it does not
+        protect the price.
       </div>
 
       <h2 id="fees">Fees</h2>
@@ -141,8 +145,15 @@ export default function DocsPage() {
       <h3>What does the % bonded number mean?</h3>
       <p>
         It is the token&apos;s progress toward the graduation target: the PLS reserve in the curve
-        divided by the target. At 100% the curve closes and the reserve is set aside for DEX
-        liquidity.
+        divided by the target. At 100% the token graduates — the curve closes, liquidity migrates
+        to PulseX, and the LP tokens are burned.
+      </p>
+      <h3>What happens when a token graduates?</h3>
+      <p>
+        Trading on the bonding curve stops and the liquidity is migrated to a new PulseX pool. The
+        LP tokens for that pool are burned, so nobody — including the creator and the Port369
+        team — can ever pull the liquidity out. Trading continues on PulseX from there. Graduation
+        locks the liquidity in place; it does not guarantee the price will hold or rise.
       </p>
       <h3>Is there a presale or team allocation?</h3>
       <p>
