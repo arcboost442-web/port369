@@ -25,7 +25,7 @@ export default function WalletDropdown({ address, onDisconnect }: { address: str
   return (
     <div style={{ position: 'relative' }} ref={ref}>
       <button onClick={() => setOpen(o => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 7, background: open ? 'var(--accent-bg)' : 'var(--bg-subtle)', border: `1px solid ${open ? 'rgba(110,84,245,0.4)' : 'var(--border-strong)'}`, borderRadius: 8, padding: '4px 10px 4px 5px', cursor: 'pointer', transition: 'all 0.15s', fontFamily: 'Inter, sans-serif' }}>
+        style={{ display: 'flex', alignItems: 'center', gap: 7, background: open ? 'var(--accent-bg)' : 'var(--bg-subtle)', border: `1px solid ${open ? 'var(--accent-border)' : 'var(--border-strong)'}`, borderRadius: 8, padding: '4px 10px 4px 5px', cursor: 'pointer', transition: 'all 0.15s', fontFamily: 'var(--font-inter), Inter, sans-serif' }}>
         <div style={{ width: 28, height: 28, borderRadius: 7, background: `hsl(${hue},60%,42%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: '#fff', flexShrink: 0, letterSpacing: 0.5 }}>
           {address.slice(2, 4).toUpperCase()}
         </div>
@@ -34,7 +34,7 @@ export default function WalletDropdown({ address, onDisconnect }: { address: str
       </button>
 
       {open && (
-        <div style={{ position: 'fixed', top: 58, right: 20, width: 320, background: 'var(--bg-dropdown)', border: '1px solid var(--border-strong)', borderRadius: 16, boxShadow: '0 32px 80px rgba(0,0,0,0.5)', zIndex: 9999, overflow: 'hidden' }}>
+        <div style={{ position: 'fixed', top: 58, right: 20, width: 320, background: 'var(--bg-dropdown)', border: '1px solid var(--border-strong)', borderRadius: 16, boxShadow: 'var(--glass-shadow), 0 32px 80px rgba(0,0,0,0.42)', backdropFilter: 'blur(20px) saturate(1.3)', zIndex: 9999, overflow: 'hidden' }}>
           <div style={{ padding: '16px 18px 14px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--border)' }}>
             <div style={{ width: 48, height: 48, borderRadius: 12, background: `linear-gradient(135deg, hsl(${hue},60%,38%), hsl(${(hue + 40) % 360},55%,30%))`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 900, color: '#fff', flexShrink: 0, letterSpacing: 1 }}>
               {address.slice(2, 4).toUpperCase()}
@@ -67,7 +67,7 @@ export default function WalletDropdown({ address, onDisconnect }: { address: str
             </a>
             <div style={{ height: 1, background: 'var(--border)', margin: '6px 4px' }} />
             <button onClick={() => { onDisconnect(); setOpen(false) }}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '11px 10px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'Inter, sans-serif', borderRadius: 9 }}
+              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '11px 10px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-inter), Inter, sans-serif', borderRadius: 9 }}
               onMouseEnter={e => (e.currentTarget.style.background = 'var(--danger-hover)')} onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
               <div style={{ ...iconBox, background: 'var(--danger-bg)' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="1.8" strokeLinecap="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></div>
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--danger)' }}>Disconnect</span>

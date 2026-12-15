@@ -16,9 +16,20 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Environment
+
+Token image/metadata uploads go through the server route `src/app/api/upload/route.ts`.
+Set this server-only variable locally and in Vercel (see `.env.example`):
+
+```dotenv
+PINATA_JWT=
+```
+
+Never rename it to `NEXT_PUBLIC_PINATA_JWT`: that would expose the Pinata credential to every browser.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to load Inter, Space Grotesk, and JetBrains Mono.
 
 ## Learn More
 

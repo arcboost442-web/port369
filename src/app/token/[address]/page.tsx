@@ -14,25 +14,25 @@ import { injected } from 'wagmi/connectors'
 import { erc20Abi, formatUnits, parseUnits } from 'viem'
 import { BONDING_CURVE_ADDRESS, BONDING_CURVE_ABI } from '@/config/contracts'
 import Navbar from '../../components/Navbar'
+import Footer from '../../components/Footer'
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-.tp{--bg:var(--bg-page);--bg2:var(--bg-card);--bg3:var(--bg-subtle);--bg4:var(--bg-item-hover);--border2:var(--border-strong);--border-focus:rgba(110,84,245,0.45);--text:var(--text-primary);--text2:var(--text-muted);--text3:var(--text-faint);--green-dim:rgba(23,201,116,0.12);--red:var(--danger);--red-dim:var(--danger-bg);--purple:var(--accent);--purple-dim:var(--accent-bg);--yellow:#F5A623;--r:6px;--r2:10px;--gutter:20px;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;font-variant-numeric:tabular-nums;}
+.tp{--bg:var(--bg-page);--bg2:var(--bg-card);--bg3:var(--bg-subtle);--bg4:var(--bg-item-hover);--border2:var(--border-strong);--border-focus:rgba(217,70,239,0.55);--text:var(--text-primary);--text2:var(--text-muted);--text3:var(--text-faint);--green-dim:rgba(23,201,116,0.12);--red:var(--danger);--red-dim:var(--danger-bg);--purple:var(--accent);--purple-dim:var(--accent-bg);--yellow:#F5A623;--r:6px;--r2:10px;--gutter:20px;font-family:var(--font-inter),Inter,sans-serif;background:transparent;color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;font-variant-numeric:tabular-nums;}
 .tp *,.tp *::before,.tp *::after{box-sizing:border-box;margin:0;padding:0;}
 .tp a{color:inherit;text-decoration:none;}
 .tp input[type=number]::-webkit-outer-spin-button,.tp input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 .tp input[type=number]{-moz-appearance:textfield;}
 
 /* ── Token Header Bar ── */
-.tp .tok-header-bar{border-bottom:1px solid var(--border);background:var(--bg2);width:100%;}
+.tp .tok-header-bar{border-bottom:1px solid var(--border);background:linear-gradient(135deg,var(--accent-bg),transparent 55%),var(--bg2);backdrop-filter:blur(16px) saturate(1.25);width:100%;}
 .tp .tok-header-main{display:flex;align-items:center;gap:14px;padding:14px var(--gutter);}
-.tp .tok-avatar{width:44px;height:44px;border-radius:11px;overflow:hidden;border:1px solid var(--border2);flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1a1133,#120e33);}
+.tp .tok-avatar{width:44px;height:44px;border-radius:11px;overflow:hidden;border:1px solid var(--border2);flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#2a1452,#160a2e);}
 .tp .tok-avatar img{width:100%;height:100%;object-fit:cover;}
 .tp .tok-avatar-fb{font-size:12px;font-weight:900;color:var(--text3);}
 .tp .tok-name-col{display:flex;flex-direction:column;gap:3px;min-width:0;}
 .tp .tok-name-row{display:flex;align-items:center;gap:8px;}
-.tp .tok-sym{font-size:21px;font-weight:900;letter-spacing:-.6px;color:var(--text);line-height:1.1;}
-.tp .tok-v-badge{font-size:10px;font-weight:700;color:var(--purple);background:var(--purple-dim);border:1px solid rgba(110,84,245,.22);padding:2px 6px;border-radius:4px;}
+.tp .tok-sym{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:24px;font-weight:750;letter-spacing:-.04em;color:var(--text);line-height:1.1;}
+.tp .tok-v-badge{font-size:10px;font-weight:700;color:var(--purple);background:var(--purple-dim);border:1px solid rgba(168,85,247,.22);padding:2px 6px;border-radius:4px;}
 .tp .tok-socials{display:flex;gap:6px;align-items:center;margin-left:4px;}
 .tp .tok-soc{width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--text2);background:var(--bg3);border:1px solid var(--border);border-radius:7px;transition:all .13s;flex-shrink:0;}
 .tp .tok-soc:hover{color:var(--text);border-color:var(--border2);background:var(--bg4);}
@@ -40,22 +40,22 @@ const CSS = `
 .tp .tok-fullname{font-size:12px;color:var(--text2);}
 .tp .tok-mcap-col{margin-left:auto;text-align:right;flex-shrink:0;}
 .tp .tok-mcap-top{display:flex;align-items:baseline;gap:5px;justify-content:flex-end;}
-.tp .tok-mcap-val{font-size:24px;font-weight:900;letter-spacing:-.8px;line-height:1.1;}
+.tp .tok-mcap-val{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:25px;font-weight:750;letter-spacing:-.04em;line-height:1.1;}
 .tp .tok-mcap-lbl{font-size:11px;color:var(--text3);font-weight:600;}
 .tp .tok-mcap-bot{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:3px;}
 .tp .tok-chg{font-size:12px;font-weight:700;}
 .tp .tok-chg.up{color:var(--green);}
 .tp .tok-chg.dn{color:var(--red);}
 .tp .tok-pair{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);}
-.tp .tok-pair-ico{width:15px;height:15px;border-radius:50%;background:var(--purple-dim);border:1px solid rgba(110,84,245,.2);display:flex;align-items:center;justify-content:center;}
+.tp .tok-pair-ico{width:15px;height:15px;border-radius:50%;background:var(--purple-dim);border:1px solid rgba(168,85,247,.2);display:flex;align-items:center;justify-content:center;}
 
 /* meta row */
 .tp .tok-meta-row{display:flex;align-items:center;padding:0 var(--gutter);border-top:1px solid var(--border);overflow-x:auto;}
 .tp .tok-meta-item{display:flex;align-items:center;gap:7px;padding:9px 18px 9px 0;font-size:11px;white-space:nowrap;flex-shrink:0;}
 .tp .tok-meta-item+.tok-meta-item{border-left:1px solid var(--border);padding-left:18px;}
 .tp .tok-meta-lbl{color:var(--text3);font-weight:500;}
-.tp .tok-meta-val{color:var(--text2);font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;}
-.tp .tok-meta-val.plain{font-family:'Inter',sans-serif;font-size:11px;}
+.tp .tok-meta-val{color:var(--text2);font-weight:600;font-family:var(--font-mono),ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;}
+.tp .tok-meta-val.plain{font-family:var(--font-inter),Inter,sans-serif;font-size:11px;}
 .tp .tok-creator-wrap{display:flex;align-items:center;gap:7px;}
 .tp .tok-creator-av{width:18px;height:18px;border-radius:5px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:900;color:#fff;}
 .tp .icobtn{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;cursor:pointer;color:var(--text3);border:none;background:transparent;padding:0;transition:all .13s;flex-shrink:0;}
@@ -68,33 +68,33 @@ const CSS = `
 /* ── Chart & stats ── */
 .tp .token-desc{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:14px;max-width:720px;}
 .tp .price-row{display:flex;align-items:baseline;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
-.tp .price-main{font-size:32px;font-weight:900;letter-spacing:-1.5px;line-height:1;}
+.tp .price-main{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:34px;font-weight:750;letter-spacing:-.045em;line-height:1;}
 .tp .price-unit{font-size:13px;color:var(--text2);font-weight:600;margin-left:6px;letter-spacing:0;}
 .tp .price-ath{font-size:11px;color:var(--text3);}
-.tp .chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px;margin-bottom:12px;}
+.tp .chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);padding:16px;margin-bottom:12px;}
 .tp .chart-area{height:240px;}
 .tp .chart-svg{width:100%;height:100%;}
 .tp .chart-empty{height:100%;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text3);}
 .tp .chart-title{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;}
 .tp .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px;}
-.tp .sc{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;}
+.tp .sc{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);padding:14px 16px;}
 .tp .sc-label{font-size:10px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
-.tp .sc-val{font-size:20px;font-weight:800;letter-spacing:-.5px;}
+.tp .sc-val{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:21px;font-weight:750;letter-spacing:-.035em;}
 .tp .sc-sub{font-size:10px;color:var(--text3);margin-top:3px;}
-.tp .ms-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px;margin-bottom:12px;}
+.tp .ms-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);padding:16px;margin-bottom:12px;}
 .tp .ms-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
 .tp .ms-title{font-size:13px;font-weight:700;color:var(--text);}
 .tp .ms-sub{font-size:11px;color:var(--text2);margin-top:2px;}
-.tp .ms-pct{font-size:20px;font-weight:900;letter-spacing:-.5px;color:var(--green);}
+.tp .ms-pct{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:22px;font-weight:750;letter-spacing:-.035em;color:var(--green);}
 .tp .ms-bar-bg{height:6px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-bottom:8px;}
-.tp .ms-bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--purple),var(--green));}
+.tp .ms-bar-fill{height:100%;border-radius:3px;background:var(--accent-gradient);}
 .tp .ms-labs{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);}
 .tp .ms-note{font-size:11px;color:var(--text2);margin-top:12px;padding-top:12px;border-top:1px solid var(--border);line-height:1.55;}
-.tp .trades-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;}
+.tp .trades-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);overflow:hidden;}
 .tp .trades-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
 .tp .trades-title{font-size:13px;font-weight:700;color:var(--text);}
 .tp .trades-filters{display:flex;gap:4px;}
-.tp .tfil{font-size:11px;font-weight:600;padding:4px 9px;border-radius:5px;cursor:pointer;color:var(--text3);border:1px solid transparent;background:transparent;font-family:'Inter',sans-serif;transition:color .13s;}
+.tp .tfil{font-size:11px;font-weight:600;padding:4px 9px;border-radius:5px;cursor:pointer;color:var(--text3);border:1px solid transparent;background:transparent;font-family:var(--font-inter),Inter,sans-serif;transition:color .13s;}
 .tp .tfil:hover{color:var(--text2);}
 .tp .tfil.active{background:var(--bg3);color:var(--text);border-color:var(--border);}
 .tp table{width:100%;border-collapse:collapse;}
@@ -104,10 +104,10 @@ const CSS = `
 .tp tbody tr:hover td{background:var(--bg3);}
 .tp .buy-c{color:var(--green)!important;font-weight:700;}
 .tp .sell-c{color:var(--red)!important;font-weight:700;}
-.tp .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;}
+.tp .mono{font-family:var(--font-mono),ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;}
 
 /* ── Right sidebar ── */
-.tp .bs-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px;margin-bottom:12px;}
+.tp .bs-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);padding:16px;margin-bottom:12px;}
 .tp .bs-tabs{display:flex;margin-bottom:16px;background:var(--bg3);border-radius:var(--r);overflow:hidden;padding:3px;gap:3px;}
 .tp .bs-tab{flex:1;text-align:center;padding:7px;font-size:13px;font-weight:700;cursor:pointer;border-radius:4px;color:var(--text3);transition:all .14s;border:1px solid transparent;user-select:none;}
 .tp .bs-tab:hover{color:var(--text2);}
@@ -116,36 +116,36 @@ const CSS = `
 .tp .inp-label{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
 .tp .inp-wrap{background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:7px;}
 .tp .inp-wrap:focus-within{border-color:var(--border-focus);}
-.tp .inp{background:transparent;border:none;outline:none;font-size:16px;font-weight:700;color:var(--text);font-family:'Inter',sans-serif;flex:1;width:0;}
+.tp .inp{background:transparent;border:none;outline:none;font-size:16px;font-weight:700;color:var(--text);font-family:var(--font-inter),Inter,sans-serif;flex:1;width:0;}
 .tp .inp::placeholder{color:var(--text3);}
 .tp .inp-cur{font-size:12px;font-weight:700;color:var(--text2);white-space:nowrap;}
 .tp .quick-btns{display:flex;gap:6px;margin-bottom:14px;}
-.tp .qbtn{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:6px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;text-align:center;font-family:'Inter',sans-serif;transition:all .13s;}
+.tp .qbtn{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:6px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;text-align:center;font-family:var(--font-inter),Inter,sans-serif;transition:all .13s;}
 .tp .qbtn:hover{border-color:var(--border2);color:var(--text);}
 .tp .info-row{display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-bottom:9px;}
 .tp .info-row span{color:var(--text2);}
-.tp .btn-buy{width:100%;background:var(--green);color:#0C0C0E;border:none;border-radius:var(--r);padding:12px;font-size:14px;font-weight:800;cursor:pointer;font-family:'Inter',sans-serif;letter-spacing:-.2px;transition:opacity .14s;margin-top:4px;}
+.tp .btn-buy{width:100%;background:var(--green);color:#0C0C0E;border:none;border-radius:var(--r);padding:12px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font-inter),Inter,sans-serif;letter-spacing:-.2px;transition:opacity .14s;margin-top:4px;}
 .tp .btn-buy:hover{opacity:.88;}
 .tp .btn-buy:disabled{opacity:.35;cursor:not-allowed;}
 .tp .btn-sell-active{background:var(--red)!important;color:#fff!important;}
 .tp .inp-disc{font-size:10px;color:var(--text3);text-align:center;margin-top:10px;line-height:1.5;}
-.tp .info-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;margin-bottom:12px;}
+.tp .info-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);padding:14px 16px;margin-bottom:12px;}
 .tp .ic-title{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;}
 .tp .ic-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
 .tp .ic-row:last-child{border-bottom:none;padding-bottom:0;}
 .tp .ic-key{font-size:11px;color:var(--text3);}
 .tp .ic-val{font-size:11px;font-weight:600;color:var(--text);}
 .tp .ic-val.green{color:var(--green);}
-.tp .ic-val.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;}
-.tp .holders-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;}
+.tp .ic-val.mono{font-family:var(--font-mono),ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;}
+.tp .holders-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);overflow:hidden;}
 .tp .hc-head{padding:12px 16px;border-bottom:1px solid var(--border);font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;}
 .tp .hr{display:flex;align-items:center;gap:8px;padding:9px 16px;border-bottom:1px solid var(--border);}
 .tp .hr:last-child{border-bottom:none;}
 .tp .hr-n{font-size:10px;color:var(--text3);width:14px;text-align:center;font-weight:700;}
-.tp .hr-addr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:var(--text2);flex:1;}
-.tp .hr-you{font-size:9px;color:var(--purple);margin-left:4px;font-family:'Inter',sans-serif;font-weight:700;}
+.tp .hr-addr{font-family:var(--font-mono),ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;color:var(--text2);flex:1;}
+.tp .hr-you{font-size:9px;color:var(--purple);margin-left:4px;font-family:var(--font-inter),Inter,sans-serif;font-weight:700;}
 .tp .hr-bar-bg{width:48px;height:3px;background:var(--bg4);border-radius:2px;overflow:hidden;}
-.tp .hr-bar-fill{height:100%;border-radius:2px;background:var(--purple);opacity:.65;}
+.tp .hr-bar-fill{height:100%;border-radius:2px;background:var(--accent-gradient);opacity:.9;}
 .tp .hr-pct{font-size:11px;font-weight:700;color:var(--text);min-width:40px;text-align:right;}
 .tp .msg{font-size:11px;margin-top:8px;line-height:1.5;word-break:break-word;}
 .tp .msg.err{color:var(--red);}
@@ -168,10 +168,12 @@ function toWei(v: string): bigint | undefined {
 }
 function num(v?: bigint) { return v === undefined ? 0 : Number(formatUnits(v, 18)) }
 function fmt(v: number, dp = 2) { return v.toLocaleString('en-US', { maximumFractionDigits: dp }) }
-function fmtK(n: number) {
-  if (n >= 1_000_000) return '$' + (n / 1_000_000).toFixed(2) + 'M'
-  if (n >= 1_000) return '$' + (n / 1_000).toFixed(1) + 'K'
-  return '$' + n.toFixed(0)
+function fmtPls(n: number) {
+  if (!Number.isFinite(n)) return '— PLS'
+  return new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: 2,
+  }).format(n) + ' PLS'
 }
 // Consistent address format everywhere: 0xAe26…ade4
 function short(a?: string) { return a ? a.slice(0, 6) + '…' + a.slice(-4) : '—' }
@@ -243,6 +245,8 @@ function TokenHeaderBar({ info, meta, tokenAddr, priceN, trades, symbol }: {
           <div className="tok-name-row">
             <span className="tok-sym">${symbol || '…'}</span>
             <span className="tok-v-badge">V2</span>
+            {info?.antiSnipe && <span className="pv-badge">Anti-snipe</span>}
+            {info?.walletCap && <span className="pv-badge">Cap 2%</span>}
             <div className="tok-socials">
               {meta.website && (
                 <a className="tok-soc" href={meta.website} target="_blank" rel="noreferrer" title="Website">
@@ -266,7 +270,7 @@ function TokenHeaderBar({ info, meta, tokenAddr, priceN, trades, symbol }: {
 
         <div className="tok-mcap-col">
           <div className="tok-mcap-top">
-            <span className="tok-mcap-val">{mcap > 0 ? fmtK(mcap) : '—'}</span>
+            <span className="tok-mcap-val">{mcap > 0 ? fmtPls(mcap) : '—'}</span>
             <span className="tok-mcap-lbl">mcap</span>
           </div>
           <div className="tok-mcap-bot">
@@ -453,13 +457,13 @@ export default function TokenDetail() {
                   {pts.length >= 2 ? (
                     <svg className="chart-svg" viewBox="0 0 680 200" preserveAspectRatio="none">
                       <defs>
-                        <linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6E54F5" stopOpacity=".2"/><stop offset="100%" stopColor="#6E54F5" stopOpacity="0"/></linearGradient>
-                        <linearGradient id="cl" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#6E54F5"/><stop offset="100%" stopColor="#17C974"/></linearGradient>
+                        <linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#D946EF" stopOpacity=".24"/><stop offset="100%" stopColor="#EC4899" stopOpacity="0"/></linearGradient>
+                        <linearGradient id="cl" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#8B5CF6"/><stop offset="55%" stopColor="#D946EF"/><stop offset="100%" stopColor="#EC4899"/></linearGradient>
                       </defs>
                       {[40,80,120,160].map(y => <line key={y} x1="0" y1={y} x2="680" y2={y} stroke="var(--border)" strokeWidth="1"/>)}
                       <path d={linePath} fill="none" stroke="url(#cl)" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
                       <path d={areaPath} fill="url(#cf)"/>
-                      <circle cx={lastPt.x} cy={lastPt.y} r="3" fill="#17C974"/>
+                      <circle cx={lastPt.x} cy={lastPt.y} r="3" fill="#EC4899"/>
                     </svg>
                   ) : (
                     <div className="chart-empty">Chart appears after the first trades</div>
@@ -468,7 +472,7 @@ export default function TokenDetail() {
               </div>
 
               <div className="stats-grid">
-                <div className="sc"><div className="sc-label">Market cap</div><div className="sc-val">{price ? fmt(priceN * TOTAL_SUPPLY, 0) : '—'}</div><div className="sc-sub">PLS · {pct.toFixed(1)}% to grad.</div></div>
+                <div className="sc"><div className="sc-label">Market cap</div><div className="sc-val">{price ? fmtPls(priceN * TOTAL_SUPPLY) : '—'}</div><div className="sc-sub">{pct.toFixed(1)}% to graduation</div></div>
                 <div className="sc"><div className="sc-label">Volume</div><div className="sc-val">{fmt(volume, 0)}</div><div className="sc-sub">PLS · recent trades</div></div>
                 <div className="sc"><div className="sc-label">Tokens sold</div><div className="sc-val">{fmt(sold / 1e6, 2)}M</div><div className="sc-sub">{fmt((sold / TOTAL_SUPPLY) * 100, 1)}% of supply</div></div>
                 <div className="sc"><div className="sc-label">Liquidity</div><div className="sc-val">{fmt(reserve, 0)}</div><div className="sc-sub">PLS in curve</div></div>
@@ -478,12 +482,12 @@ export default function TokenDetail() {
                 <div className="ms-head">
                   <div>
                     <div className="ms-title">Bonding curve progress</div>
-                    <div className="ms-sub">{graduated ? 'Graduated' : fmt(Math.max(0, GRAD - reserve), 0) + ' PLS remaining to graduation'}</div>
+                    <div className="ms-sub">{graduated ? 'Graduated' : fmtPls(Math.max(0, GRAD - reserve)) + ' remaining to graduation'}</div>
                   </div>
                   <div className="ms-pct">{pct.toFixed(1)}%</div>
                 </div>
                 <div className="ms-bar-bg"><div className="ms-bar-fill" style={{ width: pct + '%' }}/></div>
-                <div className="ms-labs"><span>0 PLS</span><span>Graduation at {fmt(GRAD, 0)} PLS</span></div>
+                <div className="ms-labs"><span>0 PLS</span><span>Graduation at {fmtPls(GRAD)}</span></div>
                 <div className="ms-note">When this token hits 100%, the bonding curve closes and its liquidity is set aside for a PulseChain DEX.</div>
               </div>
 
@@ -560,6 +564,8 @@ export default function TokenDetail() {
                 <div className="ic-row"><span className="ic-key">Total supply</span><span className="ic-val">{fmt(TOTAL_SUPPLY, 0)}</span></div>
                 <div className="ic-row"><span className="ic-key">Decimals</span><span className="ic-val">18</span></div>
                 <div className="ic-row"><span className="ic-key">Status</span><span className={'ic-val' + (graduated ? '' : ' green')}>{graduated ? 'Graduated' : 'Active — bonding'}</span></div>
+                <div className="ic-row"><span className="ic-key">Anti-snipe</span><span className="ic-val">{info?.antiSnipe ? 'Enabled · 30s' : 'Off'}</span></div>
+                <div className="ic-row"><span className="ic-key">Wallet cap</span><span className="ic-val">{info?.walletCap ? '2% max' : 'Off'}</span></div>
               </div>
 
               <div className="holders-card">
@@ -583,6 +589,7 @@ export default function TokenDetail() {
           </div>
         </>
       )}
+      <Footer />
     </div>
   )
 }

@@ -3,20 +3,21 @@
 import { useEffect, useState } from 'react'
 import { useAccount, useConnect, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
 import { injected } from 'wagmi/connectors'
-import { parseEther } from 'viem'
+import { parseEther, parseEventLogs } from 'viem'
 import { BONDING_CURVE_ADDRESS, BONDING_CURVE_ABI } from '@/config/contracts'
 import Navbar from '../components/Navbar'
+import Footer from '../components/Footer'
+import { uploadImageToIPFS, uploadMetaToIPFS } from '@/lib/ipfs'
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-.cr{--bg:var(--bg-page);--bg2:var(--bg-card);--bg3:var(--bg-subtle);--bg4:var(--bg-item-hover);--border2:var(--border-strong);--border-focus:rgba(110,84,245,0.45);--text:var(--text-primary);--text2:var(--text-muted);--text3:var(--text-faint);--green-dim:rgba(23,201,116,0.12);--red:var(--danger);--red-dim:var(--danger-bg);--purple:var(--accent);--purple-dim:var(--accent-bg);--yellow:#F5A623;--yellow-dim:rgba(245,166,35,0.12);--r:6px;--r2:10px;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;}
+.cr{--bg:var(--bg-page);--bg2:var(--bg-card);--bg3:var(--bg-subtle);--bg4:var(--bg-item-hover);--border2:var(--border-strong);--border-focus:rgba(217,70,239,0.55);--text:var(--text-primary);--text2:var(--text-muted);--text3:var(--text-faint);--green-dim:rgba(23,201,116,0.12);--red:var(--danger);--red-dim:var(--danger-bg);--purple:var(--accent);--purple-dim:var(--accent-bg);--yellow:#F5A623;--yellow-dim:rgba(245,166,35,0.12);--r:6px;--r2:10px;font-family:var(--font-inter),Inter,sans-serif;background:transparent;color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;}
 .cr *,.cr *::before,.cr *::after{box-sizing:border-box;margin:0;padding:0;}
 .cr a{color:inherit}
 .cr input[type=number]::-webkit-outer-spin-button,.cr input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
 .cr input[type=number]{-moz-appearance:textfield;}
 .cr .page{max-width:820px;margin:0 auto;padding:32px 20px 60px;}
 .cr .page-h{margin-bottom:24px;}
-.cr .page-title{font-size:24px;font-weight:900;letter-spacing:-.8px;margin-bottom:4px;}
+.cr .page-title{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:27px;font-weight:750;letter-spacing:-.04em;margin-bottom:4px;}
 .cr .page-sub{font-size:13px;color:var(--text2);}
 .cr .steps{display:flex;align-items:center;gap:0;margin-bottom:28px;}
 .cr .si{display:flex;align-items:center;gap:7px;}
@@ -28,14 +29,14 @@ const CSS = `
 .cr .sl.idle{color:var(--text3);}
 .cr .sline{flex:1;height:1px;background:var(--border);margin:0 10px;min-width:20px;}
 .cr .fl{display:grid;grid-template-columns:1fr 256px;gap:16px;align-items:start;}
-.cr .card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:20px;margin-bottom:12px;}
+.cr .card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:12px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);}
 .cr .ct{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px;}
 .cr .field{margin-bottom:16px;}
 .cr .field:last-child{margin-bottom:0;}
 .cr .fl-label{font-size:11px;font-weight:600;color:var(--text2);margin-bottom:5px;display:flex;align-items:center;gap:5px;}
 .cr .req{color:var(--red);}
 .cr .hint{color:var(--text3);font-weight:400;font-size:10px;}
-.cr .finp{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:13px;font-weight:500;color:var(--text);font-family:'Inter',sans-serif;outline:none;transition:border-color .14s;}
+.cr .finp{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:13px;font-weight:500;color:var(--text);font-family:var(--font-inter),Inter,sans-serif;outline:none;transition:border-color .14s;}
 .cr .finp:focus{border-color:var(--border-focus);}
 .cr .finp::placeholder{color:var(--text3);}
 .cr .finp-wrap{position:relative;}
@@ -56,14 +57,14 @@ const CSS = `
 .cr .tname{font-size:12px;font-weight:600;color:var(--text);margin-bottom:2px;}
 .cr .tdesc{font-size:10px;color:var(--text3);}
 .cr .tog{width:32px;height:18px;background:var(--bg4);border-radius:9px;position:relative;cursor:pointer;border:1px solid var(--border2);transition:background .18s;flex-shrink:0;}
-.cr .tog.on{background:var(--purple);border-color:var(--purple);}
+.cr .tog.on{background:var(--accent-gradient);border-color:transparent;box-shadow:0 6px 18px rgba(192,38,211,.28);}
 .cr .tok{width:12px;height:12px;background:#fff;border-radius:50%;position:absolute;top:2px;left:2px;transition:left .18s;box-shadow:0 1px 3px rgba(0,0,0,.3);}
 .cr .tog.on .tok{left:16px;}
 .cr .psticky{position:sticky;top:66px;}
-.cr .prev-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;margin-bottom:10px;}
+.cr .prev-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:10px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);}
 .cr .prev-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;padding:11px 13px;border-bottom:1px solid var(--border);}
 .cr .prev-img{width:100%;aspect-ratio:1;background:var(--bg3);position:relative;display:flex;align-items:center;justify-content:center;}
-.cr .prev-img-bg{position:absolute;inset:0;background:linear-gradient(160deg,#110f23 0%,#1a1133 60%,#120e33 100%);}
+.cr .prev-img-bg{position:absolute;inset:0;background:linear-gradient(160deg,#1b0b38 0%,#2a1452 58%,#3b1054 100%);}
 .cr .prev-sym-text{position:relative;font-size:52px;font-weight:900;letter-spacing:-2px;color:rgba(255,255,255,.07);user-select:none;z-index:1;padding-top:10px;}
 .cr .prev-v2{position:absolute;top:7px;left:7px;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);border-radius:3px;padding:2px 6px;font-size:9px;font-weight:700;color:var(--text2);}
 .cr .prev-ms{position:absolute;bottom:7px;left:7px;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);border-radius:3px;padding:2px 6px;font-size:9px;color:var(--text2);}
@@ -72,10 +73,10 @@ const CSS = `
 .cr .prev-nr{display:flex;justify-content:space-between;align-items:baseline;}
 .cr .prev-name{font-size:10px;color:var(--text3);}
 .cr .prev-mcl{font-size:9px;color:var(--text3);}
-.cr .prev-sym{font-size:16px;font-weight:800;letter-spacing:-.4px;color:var(--text);}
+.cr .prev-sym{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:17px;font-weight:750;letter-spacing:-.03em;color:var(--text);}
 .cr .prev-mc{font-size:16px;font-weight:800;letter-spacing:-.4px;color:var(--text);}
 .cr .prev-meta{font-size:9px;color:var(--text3);margin-top:4px;}
-.cr .fee-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:14px;margin-bottom:10px;}
+.cr .fee-box{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);}
 .cr .fee-row{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;}
 .cr .fee-k{color:var(--text2);}
 .cr .fee-v{font-weight:700;color:var(--text);}
@@ -83,25 +84,24 @@ const CSS = `
 .cr .fee-tk{font-size:13px;font-weight:700;color:var(--text);}
 .cr .fee-tv{font-size:13px;font-weight:800;color:var(--green);}
 .cr .warn{background:var(--yellow-dim);border:1px solid rgba(245,166,35,.18);border-radius:var(--r);padding:10px 12px;margin-bottom:10px;font-size:11px;color:var(--yellow);line-height:1.55;}
-.cr .btn-deploy{width:100%;background:var(--purple);color:#fff;border:none;border-radius:var(--r);padding:12px;font-size:14px;font-weight:800;cursor:pointer;font-family:'Inter',sans-serif;letter-spacing:-.2px;transition:opacity .14s;}
+.cr .btn-deploy{width:100%;background:var(--accent-gradient);box-shadow:0 10px 28px rgba(192,38,211,.28);color:#fff;border:none;border-radius:var(--r);padding:12px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font-inter),Inter,sans-serif;letter-spacing:-.2px;transition:opacity .14s;}
 .cr .btn-deploy:hover{opacity:.88;}
 .cr .btn-deploy:disabled{opacity:.35;cursor:not-allowed;}
 .cr .deploy-sub{font-size:10px;color:var(--text3);text-align:center;margin-top:7px;line-height:1.5;}
 .cr .modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(6px);z-index:999;display:none;align-items:center;justify-content:center;}
 .cr .modal-ov.show{display:flex;}
-.cr .modal{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:32px 28px;max-width:380px;width:90%;text-align:center;}
-.cr .modal-title{font-size:20px;font-weight:900;letter-spacing:-.6px;margin-bottom:6px;}
+.cr .modal{background:var(--bg-dropdown);border:1px solid var(--border2);border-radius:18px;box-shadow:var(--glass-shadow);backdrop-filter:blur(20px) saturate(1.3);padding:32px 28px;max-width:380px;width:90%;text-align:center;}
+.cr .modal-title{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:22px;font-weight:750;letter-spacing:-.035em;margin-bottom:6px;}
 .cr .modal-sub{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:18px;}
-.cr .modal-addr{font-family:monospace;font-size:11px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:9px 12px;color:var(--text2);margin-bottom:16px;word-break:break-all;text-align:left;}
+.cr .modal-addr{font-family:var(--font-mono),monospace;font-size:11px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:9px 12px;color:var(--text2);margin-bottom:16px;word-break:break-all;text-align:left;}
 .cr .modal-btns{display:flex;gap:8px;}
-.cr .mbtn-s{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:10px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;font-family:'Inter',sans-serif;}
-.cr .mbtn-p{flex:1;background:var(--green);border:none;border-radius:var(--r);padding:10px;font-size:12px;font-weight:800;color:#0C0C0E;cursor:pointer;font-family:'Inter',sans-serif;}
+.cr .mbtn-s{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);padding:10px;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;font-family:var(--font-inter),Inter,sans-serif;}
+.cr .mbtn-p{flex:1;background:var(--green);border:none;border-radius:var(--r);padding:10px;font-size:12px;font-weight:800;color:#0C0C0E;cursor:pointer;font-family:var(--font-inter),Inter,sans-serif;}
 .cr .err{font-size:11px;color:var(--red);margin-top:8px;word-break:break-word;line-height:1.5;}
 @media(max-width:700px){.cr .fl{grid-template-columns:1fr;}.cr .psticky{position:static;}}
 `
 
 const DEPLOY_FEE = 500
-const PINATA_JWT = process.env.NEXT_PUBLIC_PINATA_JWT ?? ''
 
 export default function CreateToken() {
   const { isConnected: walletConnected } = useAccount()
@@ -110,7 +110,7 @@ export default function CreateToken() {
   const isConnected = mounted && walletConnected
   const { connect } = useConnect()
   const { writeContract, data: hash, isPending, error, reset } = useWriteContract()
-  const { isLoading: confirming, isSuccess } = useWaitForTransactionReceipt({ hash })
+  const { data: receipt, isLoading: confirming, isSuccess } = useWaitForTransactionReceipt({ hash })
 
   const [name, setName] = useState('')
   const [ticker, setTicker] = useState('')
@@ -132,6 +132,10 @@ export default function CreateToken() {
   const buyNum = buyOn ? parseFloat(buyAmt) || 0 : 0
   const total = DEPLOY_FEE + buyNum
   const busy = isPending || confirming
+  const formValid = name.trim().length > 0 && ticker.trim().length > 0
+  const launchedToken = receipt
+    ? parseEventLogs({ abi: BONDING_CURVE_ABI, eventName: 'TokenLaunched', logs: receipt.logs })[0]?.args.tokenAddr
+    : undefined
 
   function handleImg(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -153,31 +157,12 @@ export default function CreateToken() {
     setModalClosed(false)
     setUploading(true)
     try {
-      let imageURI = ''
-      if (imgFile) {
-        const form = new FormData()
-        form.append('file', imgFile)
-        const imgRes = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${PINATA_JWT}` },
-          body: form,
-        })
-        if (!imgRes.ok) throw new Error('Image upload failed: ' + await imgRes.text())
-        const imgData = await imgRes.json()
-        imageURI = `ipfs://${imgData.IpfsHash}`
-      }
+      const imageURI = imgFile ? await uploadImageToIPFS(imgFile) : ''
       const metaJson = {
         name: name.trim(), symbol: ticker.trim(), description: desc.trim(),
         image: imageURI, website: website.trim(), twitter: twitter.trim(), telegram: telegram.trim(),
       }
-      const metaRes = await fetch('https://api.pinata.cloud/pinning/pinJSONToIPFS', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${PINATA_JWT}` },
-        body: JSON.stringify({ pinataContent: metaJson }),
-      })
-      if (!metaRes.ok) throw new Error('Metadata upload failed: ' + await metaRes.text())
-      const metaData = await metaRes.json()
-      const metaURI = `ipfs://${metaData.IpfsHash}`
+      const metaURI = await uploadMetaToIPFS(metaJson)
       const initialBuy = parseEther(String(buyNum))
       writeContract({
         address: BONDING_CURVE_ADDRESS,
@@ -327,6 +312,12 @@ export default function CreateToken() {
                 <div className="prev-nr"><span className="prev-name">{name || 'Token name'}</span><span className="prev-mcl">Liquidity</span></div>
                 <div className="prev-nr"><span className="prev-sym">{ticker ? '$' + ticker : '$TICKER'}</span><span className="prev-mc">0 PLS</span></div>
                 <div className="prev-meta">@you · just now</div>
+                {(antiSnipe || maxCap) && (
+                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 8 }}>
+                    {antiSnipe && <span className="pv-badge">Anti-snipe</span>}
+                    {maxCap && <span className="pv-badge">Cap 2%</span>}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -340,27 +331,33 @@ export default function CreateToken() {
             <div className="warn">Once deployed, token details cannot be changed. Verify everything before signing.</div>
 
             {isConnected ? (
-              <button className="btn-deploy" onClick={handleDeploy} disabled={busy || uploading}>
+              <button className="btn-deploy" onClick={handleDeploy} disabled={busy || uploading || !formValid}>
                 {uploading ? 'Uploading to IPFS…' : isPending ? 'Signing…' : confirming ? 'Broadcasting…' : 'Deploy token'}
               </button>
             ) : (
               <button className="btn-deploy" onClick={() => connect({ connector: injected() })}>Connect wallet</button>
             )}
-            <div className="deploy-sub">Wallet signature required</div>
+            <div className="deploy-sub">{formValid ? 'Wallet signature required' : 'Add a token name and ticker to deploy'}</div>
             {formError && <div className="err">{formError}</div>}
             {error && <div className="err">{((error as {shortMessage?:string}).shortMessage ?? error.message).slice(0, 220)}</div>}
           </div>
         </div>
       </div>
 
+      <Footer />
       <div className={`modal-ov${isSuccess && !modalClosed ? ' show' : ''}`} onClick={(e) => { if (e.target === e.currentTarget) setModalClosed(true) }}>
         <div className="modal">
           <div className="modal-title">Token deployed</div>
           <div className="modal-sub">Your token is live on PulseChain and trading on the bonding curve.</div>
-          <div className="modal-addr">Tx: {hash}</div>
+          <div className="modal-addr">
+            {launchedToken ? <>Token: {launchedToken}<br /></> : null}
+            Tx: {hash}
+          </div>
           <div className="modal-btns">
             <button className="mbtn-s" onClick={() => { setModalClosed(true); reset() }}>Close</button>
-            <a href="/" className="mbtn-p" style={{ textDecoration: 'none', textAlign: 'center' }}>View tokens</a>
+            <a href={launchedToken ? `/token/${launchedToken}` : '/'} className="mbtn-p" style={{ textDecoration: 'none', textAlign: 'center' }}>
+              {launchedToken ? 'View token' : 'View tokens'}
+            </a>
           </div>
         </div>
       </div>

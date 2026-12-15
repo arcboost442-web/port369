@@ -6,10 +6,10 @@ import { useAccount, useBalance, usePublicClient, useReadContract } from 'wagmi'
 import { erc20Abi, formatUnits, isAddress } from 'viem'
 import { BONDING_CURVE_ADDRESS, BONDING_CURVE_ABI } from '@/config/contracts'
 import Navbar from '../../components/Navbar'
+import Footer from '../../components/Footer'
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-.pp{--bg:var(--bg-page);--bg2:var(--bg-card);--bg3:var(--bg-subtle);--bg4:var(--bg-item-hover);--border2:var(--border-strong);--text:var(--text-primary);--text2:var(--text-muted);--text3:var(--text-faint);--purple:var(--accent);--purple-dim:var(--accent-bg);--yellow:#F5A623;--r:6px;--r2:12px;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;font-variant-numeric:tabular-nums;}
+.pp{--bg:var(--bg-page);--bg2:var(--bg-card);--bg3:var(--bg-subtle);--bg4:var(--bg-item-hover);--border2:var(--border-strong);--text:var(--text-primary);--text2:var(--text-muted);--text3:var(--text-faint);--purple:var(--accent);--purple-dim:var(--accent-bg);--yellow:#F5A623;--r:6px;--r2:12px;font-family:var(--font-inter),Inter,sans-serif;background:transparent;color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;font-variant-numeric:tabular-nums;}
 .pp *,.pp *::before,.pp *::after{box-sizing:border-box;margin:0;padding:0;}
 .pp a{color:inherit;text-decoration:none;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -19,10 +19,10 @@ const CSS = `
 .pp .ph{display:flex;align-items:center;gap:20px;margin-bottom:22px;}
 .pp .ph-av{width:84px;height:84px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#fff;letter-spacing:1px;flex-shrink:0;border:1px solid var(--border2);}
 .pp .ph-main{flex:1;min-width:0;}
-.pp .ph-name{font-size:36px;font-weight:900;letter-spacing:-1.4px;line-height:1.05;}
+.pp .ph-name{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:38px;font-weight:750;letter-spacing:-.045em;line-height:1.05;}
 .pp .ph-sub{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--text2);flex-wrap:wrap;}
-.pp .ph-addr{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;}
-.pp .ph-you{font-size:10px;font-weight:700;color:var(--purple);background:var(--purple-dim);border:1px solid rgba(110,84,245,.22);padding:2px 7px;border-radius:4px;}
+.pp .ph-addr{font-family:var(--font-mono),ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;}
+.pp .ph-you{font-size:10px;font-weight:700;color:var(--purple);background:var(--purple-dim);border:1px solid rgba(168,85,247,.22);padding:2px 7px;border-radius:4px;}
 .pp .icobtn{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:5px;cursor:pointer;color:var(--text2);border:none;background:transparent;transition:all .13s;}
 .pp .icobtn:hover{color:var(--text);background:var(--bg3);}
 .pp .icobtn svg{width:13px;height:13px;}
@@ -32,10 +32,10 @@ const CSS = `
 .pp .sq svg{width:15px;height:15px;}
 
 /* summary */
-.pp .sum{display:flex;align-items:stretch;background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r2);padding:24px 28px;margin-bottom:26px;}
+.pp .sum{display:flex;align-items:stretch;background:linear-gradient(135deg,var(--accent-bg),transparent 58%),var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:24px 28px;margin-bottom:26px;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);}
 .pp .sum-l{flex:1;}
 .pp .sum-lbl{font-size:10px;font-weight:800;color:var(--purple);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;}
-.pp .sum-val{font-size:46px;font-weight:900;letter-spacing:-1.8px;line-height:1;}
+.pp .sum-val{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:48px;font-weight:750;letter-spacing:-.05em;line-height:1;}
 .pp .sum-unit{font-size:15px;font-weight:700;color:var(--text2);letter-spacing:0;margin-left:8px;}
 .pp .sum-r{display:flex;gap:40px;border-left:1px solid var(--border2);padding-left:40px;}
 .pp .sum-stat-lbl{font-size:10px;font-weight:800;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;}
@@ -44,16 +44,16 @@ const CSS = `
 
 /* tabs */
 .pp .tabs{display:flex;gap:6px;border-bottom:1px solid var(--border2);margin-bottom:16px;}
-.pp .tab{background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px;font-size:13px;font-weight:600;color:var(--text2);cursor:pointer;font-family:'Inter',sans-serif;display:flex;align-items:center;gap:7px;transition:color .13s;}
+.pp .tab{background:none;border:none;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px;font-size:13px;font-weight:600;color:var(--text2);cursor:pointer;font-family:var(--font-inter),Inter,sans-serif;display:flex;align-items:center;gap:7px;transition:color .13s;}
 .pp .tab:hover{color:var(--text);}
-.pp .tab.on{color:var(--text);border-bottom-color:var(--text);}
+.pp .tab.on{color:var(--text);border-bottom-color:transparent;background:linear-gradient(90deg,#7C3AED,#EC4899) left bottom/100% 2px no-repeat;}
 .pp .tab-n{font-size:11px;font-weight:700;color:var(--text2);}
 .pp .tab.on .tab-n{color:var(--text);}
 
 /* cards / rows */
-.pp .card{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r2);overflow:hidden;}
+.pp .card{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;overflow:hidden;box-shadow:var(--glass-shadow);backdrop-filter:blur(16px) saturate(1.25);}
 .pp .cash{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px dashed var(--border2);}
-.pp .cash-ic{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#6E54F5,#17C974);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fff;flex-shrink:0;}
+.pp .cash-ic{width:34px;height:34px;border-radius:50%;background:var(--accent-gradient);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fff;flex-shrink:0;}
 .pp .cash-name{font-size:13px;font-weight:700;}
 .pp .cash-sub{font-size:11px;color:var(--text2);margin-top:1px;}
 .pp .cash-r{margin-left:auto;text-align:left;}
@@ -68,7 +68,7 @@ const CSS = `
 .pp .tr:hover{background:var(--bg3);}
 .pp .r{text-align:right;}
 .pp .tk{display:flex;align-items:center;gap:11px;min-width:0;}
-.pp .tk-av{width:34px;height:34px;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,#1a1133,#120e33);border:1px solid var(--border2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:var(--text3);}
+.pp .tk-av{width:34px;height:34px;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,#2a1452,#160a2e);border:1px solid var(--border2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:var(--text3);}
 .pp .tk-av img{width:100%;height:100%;object-fit:cover;}
 .pp .tk-sym{font-size:13px;font-weight:800;}
 .pp .tk-name{font-size:11px;color:var(--text2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -82,7 +82,7 @@ const CSS = `
 .pp .empty-ic svg{width:16px;height:16px;}
 .pp .empty-t{font-size:13px;font-weight:700;}
 .pp .empty-s{font-size:12px;color:var(--text2);}
-.pp .empty-btn{margin-top:14px;background:var(--purple);color:#fff;border-radius:var(--r);padding:8px 16px;font-size:12px;font-weight:700;}
+.pp .empty-btn{margin-top:14px;background:var(--accent-gradient);box-shadow:0 8px 24px rgba(192,38,211,.26);color:#fff;border-radius:var(--r);padding:8px 16px;font-size:12px;font-weight:700;}
 .pp .loading{display:flex;align-items:center;justify-content:center;gap:10px;height:180px;color:var(--text2);font-size:13px;}
 .pp .spin{width:16px;height:16px;border:2px solid var(--purple-dim);border-top-color:var(--purple);border-radius:50%;animation:spin .7s linear infinite;}
 .pp .notfound{max-width:520px;margin:100px auto;text-align:center;color:var(--text2);}
@@ -103,15 +103,17 @@ const GRAD = 10000
 type Row = {
   address: string; name: string; symbol: string; creator: string
   createdAt: number; graduated: boolean; price: number; balance: number
-  marketCap: number; milestone: number; imgSrc: string
+  marketCap: number; milestone: number; imgSrc: string; antiSnipe: boolean; walletCap: boolean
 }
 
 function num(v?: bigint) { return v === undefined ? 0 : Number(formatUnits(v, 18)) }
 function fmt(v: number, dp = 2) { return v.toLocaleString('en-US', { maximumFractionDigits: dp }) }
-function fmtK(n: number) {
-  if (n >= 1_000_000) return '$' + (n / 1_000_000).toFixed(2) + 'M'
-  if (n >= 1_000) return '$' + (n / 1_000).toFixed(1) + 'K'
-  return '$' + n.toFixed(0)
+function fmtPls(n: number) {
+  if (!Number.isFinite(n)) return '— PLS'
+  return new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: 2,
+  }).format(n) + ' PLS'
 }
 function ipfsToHttp(uri?: string) { if (!uri) return ''; if (uri.startsWith('ipfs://')) return IPFS_GW + uri.slice(7); return uri }
 function ago(s: number) {
@@ -206,6 +208,7 @@ export default function ProfilePage() {
             address: addr, name: info.name, symbol: info.symbol, creator: info.creator,
             createdAt: Number(info.createdAt), graduated: !!info.graduated,
             price: p, balance: num(bal), marketCap: p * TOTAL_SUPPLY, milestone, imgSrc,
+            antiSnipe: Boolean(info.antiSnipe), walletCap: Boolean(info.walletCap),
           }
         } catch { return null }
       }))
@@ -306,7 +309,7 @@ export default function ProfilePage() {
                 <div className="th grid-pos"><span>Token</span><span className="r">Balance</span><span className="r">Price (PLS)</span><span className="r">Value (PLS)</span><span className="r">Bonded</span><span /></div>
                 {positions.map(t => (
                   <a key={t.address} href={`/token/${t.address}`} className="tr grid-pos">
-                    <div className="tk"><Avatar t={t} /><div style={{ minWidth: 0 }}><div className="tk-sym">${t.symbol}</div><div className="tk-name">{t.name}</div></div></div>
+                    <div className="tk"><Avatar t={t} /><div style={{ minWidth: 0 }}><div className="tk-sym" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}><span>${t.symbol}</span>{t.antiSnipe && <span className="pv-badge">Anti-snipe</span>}{t.walletCap && <span className="pv-badge">Cap 2%</span>}</div><div className="tk-name">{t.name}</div></div></div>
                     <div className="r cell">{fmt(t.balance, 0)}</div>
                     <div className="r cell">{t.price > 0 ? t.price.toFixed(8) : '—'}</div>
                     <div className="r cell">{fmt(t.balance * t.price, 2)}</div>
@@ -326,8 +329,8 @@ export default function ProfilePage() {
                 <div className="th grid-lau"><span>Token</span><span className="r">Market cap</span><span className="r">Price (PLS)</span><span className="r">Bonded</span><span className="r">Created</span><span /></div>
                 {launches.map(t => (
                   <a key={t.address} href={`/token/${t.address}`} className="tr grid-lau">
-                    <div className="tk"><Avatar t={t} /><div style={{ minWidth: 0 }}><div className="tk-sym">${t.symbol}</div><div className="tk-name">{t.name}</div></div></div>
-                    <div className="r cell">{fmtK(t.marketCap)}</div>
+                    <div className="tk"><Avatar t={t} /><div style={{ minWidth: 0 }}><div className="tk-sym" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}><span>${t.symbol}</span>{t.antiSnipe && <span className="pv-badge">Anti-snipe</span>}{t.walletCap && <span className="pv-badge">Cap 2%</span>}</div><div className="tk-name">{t.name}</div></div></div>
+                    <div className="r cell">{fmtPls(t.marketCap)}</div>
                     <div className="r cell">{t.price > 0 ? t.price.toFixed(8) : '—'}</div>
                     <div className={'r cell bond' + (t.graduated ? ' done' : '')}>{t.graduated ? 'Graduated' : t.milestone.toFixed(1) + '%'}</div>
                     <div className="r cell">{ago(nowSec - t.createdAt)}</div>
@@ -339,6 +342,7 @@ export default function ProfilePage() {
           </div>
         )}
       </div>
+      <Footer />
     </div>
   )
 }

@@ -1,45 +1,29 @@
-const JWT = process.env.NEXT_PUBLIC_PINATA_JWT!
+type UploadResponse = { uri?: string; IpfsHash?: string; error?: string }
+
+async function readUploadResponse(res: Response): Promise<string> {
+  const data = await res.json().catch(() => null) as UploadResponse | null
+  if (!res.ok || !data?.uri) throw new Error(data?.error ?? 'Upload failed')
+  return data.uri
+}
 
 export async function uploadImageToIPFS(file: File): Promise<string> {
   const form = new FormData()
   form.append('file', file)
-  form.append('pinataMetadata', JSON.stringify({ name: file.name }))
-  form.append('pinataOptions', JSON.stringify({ cidVersion: 1 }))
-
-  const res = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${JWT}` },
-    body: form,
-  })
-
-  if (!res.ok) throw new Error('Upload failed: ' + res.statusText)
-  const data = await res.json()
-  return `ipfs://${data.IpfsHash}`
+  const res = await fetch('/api/upload', { method: 'POST', body: form })
+  return readUploadResponse(res)
 }
 
 export async function uploadMetaToIPFS(meta: object): Promise<string> {
-  const res = await fetch('https://api.pinata.cloud/pinning/pinJSONToIPFS', {
+  const res = await fetch('/api/upload', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${JWT}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      pinataContent: meta,
-      pinataMetadata: { name: 'token-meta.json' },
-      pinataOptions: { cidVersion: 1 },
-    }),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ metadata: meta }),
   })
-
-  if (!res.ok) throw new Error('Upload failed: ' + res.statusText)
-  const data = await res.json()
-  return `ipfs://${data.IpfsHash}`
+  return readUploadResponse(res)
 }
 
 export function ipfsToHttp(uri: string): string {
   if (!uri) return ''
-  if (uri.startsWith('ipfs://')) {
-    return `https://gateway.pinata.cloud/ipfs/${uri.slice(7)}`
-  }
+  if (uri.startsWith('ipfs://')) return `https://gateway.pinata.cloud/ipfs/${uri.slice(7)}`
   return uri
 }

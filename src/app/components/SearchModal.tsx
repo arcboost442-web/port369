@@ -98,12 +98,14 @@ function TokenRow({
 
   // Market cap estimate (reservePLS * 2 as rough proxy, simplified)
   const reservePLS = Number(info.reservePLS) / 1e18
-  const mcLabel = reservePLS > 1000
-    ? `$${(reservePLS / 1000).toFixed(0)}K MC`
-    : `$${reservePLS.toFixed(0)} MC`
+  const mcLabel = reservePLS >= 1_000_000
+    ? `${(reservePLS / 1_000_000).toFixed(2)}M PLS reserve`
+    : reservePLS >= 1000
+      ? `${(reservePLS / 1000).toFixed(1)}K PLS reserve`
+      : `${reservePLS.toFixed(0)} PLS reserve`
 
   const statusLabel = isGraduated ? 'Graduated' : isGraduating ? 'Graduating' : 'Live'
-  const statusColor = isGraduated ? '#17C974' : isGraduating ? '#F5A623' : '#6E54F5'
+  const statusColor = isGraduated ? 'var(--green)' : isGraduating ? '#F5A623' : 'var(--accent)'
 
   const shortAddr = `${address.slice(0, 6)}Df...${address.slice(-4)}`
 
@@ -118,8 +120,8 @@ function TokenRow({
         padding: '10px 16px',
         borderRadius: 8,
         cursor: 'pointer',
-        background: isActive ? 'rgba(110,84,245,0.12)' : 'transparent',
-        border: isActive ? '1px solid rgba(110,84,245,0.25)' : '1px solid transparent',
+        background: isActive ? 'var(--accent-bg)' : 'transparent',
+        border: isActive ? '1px solid var(--accent-border)' : '1px solid transparent',
         transition: 'background 0.1s',
       }}
     >
@@ -129,7 +131,7 @@ function TokenRow({
         height: 44,
         borderRadius: 8,
         overflow: 'hidden',
-        background: 'linear-gradient(135deg,#1a1133,#120e33)',
+        background: 'linear-gradient(135deg,#2a1452,#160a2e)',
         flexShrink: 0,
         display: 'flex',
         alignItems: 'center',
@@ -147,26 +149,28 @@ function TokenRow({
       {/* Name + contract */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#F2F2F5' }}>{info.name}</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{info.name}</span>
           <span style={{
             fontSize: 9,
             fontWeight: 700,
-            color: '#7A7A90',
-            background: 'rgba(255,255,255,0.07)',
-            border: '1px solid rgba(255,255,255,0.1)',
+            color: 'var(--text-muted)',
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border)',
             borderRadius: 3,
             padding: '1px 5px',
           }}>V2</span>
-          <span style={{ fontSize: 12, color: '#7A7A90' }}>${info.symbol}</span>
+          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>${info.symbol}</span>
+          {info.antiSnipe && <span className="pv-badge">Anti-snipe</span>}
+          {info.walletCap && <span className="pv-badge">Cap 2%</span>}
         </div>
-        <div style={{ fontSize: 10, color: '#3E3E55', fontFamily: 'monospace' }}>
+        <div style={{ fontSize: 10, color: 'var(--text-faint)', fontFamily: 'var(--font-mono), monospace' }}>
           Contract {shortAddr}
         </div>
       </div>
 
       {/* MC + status */}
       <div style={{ textAlign: 'right', flexShrink: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: '#F2F2F5', marginBottom: 3 }}>{mcLabel}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', marginBottom: 3 }}>{mcLabel}</div>
         <div style={{ fontSize: 10, fontWeight: 600, color: statusColor }}>{statusLabel}</div>
       </div>
     </div>
@@ -219,7 +223,7 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
         onClick={onClose}
         style={{
           position: 'fixed', inset: 0,
-          background: 'rgba(0,0,0,0.6)',
+          background: 'var(--overlay-dark)',
           backdropFilter: 'blur(6px)',
           zIndex: 999,
         }}
@@ -233,12 +237,12 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
         transform: 'translateX(-50%)',
         width: '100%',
         maxWidth: 620,
-        background: '#131318',
-        border: '1px solid rgba(255,255,255,0.08)',
+        background: 'var(--bg-dropdown)',
+        border: '1px solid var(--border-strong)',
         borderRadius: 14,
         zIndex: 1000,
         overflow: 'hidden',
-        boxShadow: '0 24px 80px rgba(0,0,0,0.7)',
+        boxShadow: 'var(--glass-shadow), 0 24px 80px rgba(0,0,0,0.45)', backdropFilter: 'blur(20px) saturate(1.3)',
       }}>
 
         {/* Search input row */}
@@ -247,9 +251,9 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
           alignItems: 'center',
           gap: 10,
           padding: '14px 16px',
-          borderBottom: '1px solid rgba(255,255,255,0.07)',
+          borderBottom: '1px solid var(--border)',
         }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A4A6A" strokeWidth="2.2">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-dim)" strokeWidth="2.2">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
           </svg>
           <input
@@ -263,24 +267,24 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
               background: 'transparent',
               border: 'none',
               outline: 'none',
-              color: '#F2F2F5',
+              color: 'var(--text-primary)',
               fontSize: 14,
-              fontFamily: 'Inter, sans-serif',
+              fontFamily: 'var(--font-inter), Inter, sans-serif',
             }}
           />
           {query && (
             <button
               onClick={() => setQuery('')}
               style={{
-                background: 'rgba(255,255,255,0.07)',
+                background: 'var(--bg-subtle)',
                 border: 'none',
-                color: '#7A7A90',
+                color: 'var(--text-muted)',
                 fontSize: 11,
                 fontWeight: 600,
                 borderRadius: 4,
                 padding: '3px 8px',
                 cursor: 'pointer',
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-inter), Inter, sans-serif',
               }}
             >
               Clear
@@ -291,7 +295,7 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
             style={{
               background: 'none',
               border: 'none',
-              color: '#4A4A6A',
+              color: 'var(--text-dim)',
               fontSize: 20,
               cursor: 'pointer',
               lineHeight: 1,
@@ -305,22 +309,22 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
           display: 'flex',
           gap: 4,
           padding: '10px 16px',
-          borderBottom: '1px solid rgba(255,255,255,0.055)',
+          borderBottom: '1px solid var(--border-subtle)',
         }}>
           {tabs.map(t => (
             <button
               key={t.key}
               onClick={() => { setTab(t.key); setActiveIdx(0) }}
               style={{
-                background: tab === t.key ? '#6E54F5' : 'rgba(255,255,255,0.04)',
-                color: tab === t.key ? '#fff' : '#7A7A90',
-                border: tab === t.key ? 'none' : '1px solid rgba(255,255,255,0.06)',
+                background: tab === t.key ? 'var(--accent-gradient)' : 'var(--bg-subtle)',
+                color: tab === t.key ? '#fff' : 'var(--text-muted)',
+                border: tab === t.key ? '1px solid transparent' : '1px solid var(--border)',
                 borderRadius: 6,
                 padding: '5px 12px',
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: 'pointer',
-                fontFamily: 'Inter, sans-serif',
+                fontFamily: 'var(--font-inter), Inter, sans-serif',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 5,
@@ -339,7 +343,7 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
         {/* Results */}
         <div style={{ padding: '8px 8px', maxHeight: 360, overflowY: 'auto' }}>
           {!tokens || tokens.length === 0 ? (
-            <div style={{ padding: '32px 16px', textAlign: 'center', color: '#3E3E55', fontSize: 13 }}>
+            <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-faint)', fontSize: 13 }}>
               No tokens found
             </div>
           ) : (
@@ -362,9 +366,9 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '10px 16px',
-          borderTop: '1px solid rgba(255,255,255,0.055)',
+          borderTop: '1px solid var(--border-subtle)',
         }}>
-          <div style={{ display: 'flex', gap: 16, fontSize: 10, color: '#3E3E55' }}>
+          <div style={{ display: 'flex', gap: 16, fontSize: 10, color: 'var(--text-faint)' }}>
             <span>↑ ↓ Navigate</span>
             <span>↵ Open</span>
             <span>Esc to close</span>
@@ -374,11 +378,11 @@ export default function SearchModal({ open, onClose, tokens }: SearchModalProps)
             style={{
               background: 'none',
               border: 'none',
-              color: '#6E54F5',
+              color: 'var(--accent)',
               fontSize: 11,
               fontWeight: 700,
               cursor: 'pointer',
-              fontFamily: 'Inter, sans-serif',
+              fontFamily: 'var(--font-inter), Inter, sans-serif',
               display: 'flex',
               alignItems: 'center',
               gap: 4,
