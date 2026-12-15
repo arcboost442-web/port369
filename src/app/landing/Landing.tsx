@@ -31,12 +31,10 @@ const CSS = `
 .lp-hero h1 .grad{background:linear-gradient(90deg,#7c3aed,#c026d3 52%,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;}
 .lp-sub{max-width:680px;margin:28px auto 0;font-size:19px;line-height:1.65;color:#b3a4d1;position:relative;}
 .lp-ctas{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:46px;position:relative;}
-.lp-btn{display:inline-flex;align-items:center;justify-content:center;gap:11px;flex:0 1 304px;padding:18px 24px;border-radius:14px;border:1px solid rgba(196,181,253,.34);background:rgba(27,17,49,.55);color:#e9e0fb;font-size:16px;font-weight:700;cursor:default;pointer-events:auto;transition:transform .2s ease,border-color .2s,background .2s,box-shadow .2s;}
+.lp-btn{display:inline-flex;align-items:center;justify-content:center;gap:11px;flex:0 1 304px;padding:18px 24px;border-radius:14px;border:1px solid rgba(196,181,253,.34);background:rgba(27,17,49,.55);color:#e9e0fb;font-size:16px;font-weight:700;cursor:pointer;pointer-events:auto;transition:transform .2s ease,border-color .2s,background .2s,box-shadow .2s;}
 .lp-btn:hover{transform:translateY(-2px);border-color:rgba(217,70,239,.85);background:rgba(56,33,98,.78);box-shadow:0 14px 36px rgba(192,38,211,.30),0 0 0 1px rgba(217,70,239,.25);}
 .lp-btn:hover svg{stroke:#f0abfc;}
-.lp-btn:hover .lp-soon{border-color:rgba(240,171,252,.9);color:#fff;}
 .lp-btn svg{width:19px;height:19px;transition:stroke .2s;stroke:#c4b5fd;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
-.lp-soon{font-family:var(--font-mono),monospace;font-size:10px;letter-spacing:.14em;color:#f0abfc;border:1px solid rgba(217,70,239,.45);border-radius:999px;padding:3px 8px;transition:border-color .2s,color .2s;}
 .lp-sec{padding:104px 0 8px;text-align:center;scroll-margin-top:24px;}
 .lp-sec h2{font-family:var(--font-display),sans-serif;font-size:clamp(34px,5vw,50px);font-weight:800;letter-spacing:-.03em;margin:0;}
 .lp-sec h2 .grad{background:linear-gradient(90deg,#a855f7,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;}
@@ -55,7 +53,7 @@ const CSS = `
 .lp-feats li{display:flex;gap:11px;font-size:14.5px;line-height:1.55;color:#b3a4d1;}
 .lp-feats b{color:#f3edff;font-weight:700;}
 .lp-check{color:#22c98a;font-weight:800;flex-shrink:0;}
-.lp-card-btn{margin-top:28px;width:100%;padding:15px 20px;border-radius:13px;border:1px solid rgba(196,181,253,.24);background:rgba(27,17,49,.6);color:#cdbcf2;font-size:14.5px;font-weight:700;text-align:center;cursor:default;transition:border-color .2s,color .2s,background .2s;}
+.lp-card-btn{margin-top:28px;width:100%;padding:15px 20px;border-radius:13px;border:1px solid rgba(196,181,253,.24);background:rgba(27,17,49,.6);color:#cdbcf2;font-size:14.5px;font-weight:700;text-align:center;cursor:pointer;display:block;transition:border-color .2s,color .2s,background .2s;}
 .lp-card:hover .lp-card-btn{border-color:rgba(217,70,239,.75);color:#fff;background:rgba(56,33,98,.72);}
 .lp-tabs{display:inline-flex;gap:4px;border:1px solid rgba(196,181,253,.20);border-radius:14px;padding:4px;margin-top:36px;background:rgba(18,11,36,.6);}
 .lp-tab{border:0;background:transparent;color:#b3a4d1;font-family:var(--font-inter),sans-serif;font-size:15px;font-weight:700;padding:12px 30px;border-radius:10px;cursor:pointer;transition:color .18s,background .18s;}
@@ -73,7 +71,6 @@ const CSS = `
 .lp-foot-links{display:flex;gap:26px;flex-wrap:wrap;align-items:center;}
 .lp-foot-links a{font-size:14px;font-weight:600;color:#cdbcf2;transition:color .18s;}
 .lp-foot-links a:hover{color:#fff;text-decoration:underline;text-decoration-color:rgba(236,72,153,.8);text-underline-offset:5px;}
-.lp-foot-soon{font-size:14px;font-weight:600;color:#75648f;cursor:default;display:inline-flex;gap:7px;align-items:center;}
 .lp-copy{max-width:1080px;margin:0 auto;padding:0 24px 32px;font-size:13px;color:#75648f;}
 .lp-reveal{transition:transform .7s cubic-bezier(.2,.7,.2,1),opacity .7s;}
 .lp-reveal.pre{opacity:0;transform:translateY(22px);}
@@ -250,21 +247,19 @@ export default function Landing() {
             chat — no presale, no insider allocation.
           </p>
           <div className="lp-ctas">
-            <span className="lp-btn" aria-disabled="true">
+            <a className="lp-btn" href="https://app.port369.com">
               <svg viewBox="0 0 24 24">
                 <path d="M5 15c-1.5 1.2-2 5-2 5s3.8-.5 5-2M14 4c3-2 7-2 7-2s0 4-2 7l-7 7-5-5 7-7z" />
                 <circle cx="15" cy="9" r="2" />
               </svg>
-              Launchpad
-              <span className="lp-soon">SOON</span>
-            </span>
-            <span className="lp-btn" aria-disabled="true">
+              Open Launchpad
+            </a>
+            <a className="lp-btn" href="https://x.com/PORT369PLS" target="_blank" rel="noreferrer">
               <svg viewBox="0 0 24 24">
                 <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" />
               </svg>
               Trade on Telegram
-              <span className="lp-soon">SOON</span>
-            </span>
+            </a>
           </div>
         </section>
 
@@ -283,9 +278,9 @@ export default function Landing() {
                 </svg>
               </div>
               <h3>
-                Launchpad <span className="lp-soon">SOON</span>
+                Launchpad
               </h3>
-              <div className="lp-card-addr">app.port369.com · launching soon</div>
+              <div className="lp-card-addr">app.port369.com</div>
               <p>Create a token and open trading on a bonding curve in minutes. Everyone buys at the same curve — including the creator.</p>
               <ul className="lp-feats">
                 <li>
@@ -318,9 +313,9 @@ export default function Landing() {
                   </span>
                 </li>
               </ul>
-              <div className="lp-card-btn" aria-disabled="true">
-                Opening soon — follow on X for the drop
-              </div>
+              <a className="lp-card-btn" href="https://app.port369.com">
+                Open Launchpad
+              </a>
             </article>
 
             <article className="lp-card">
@@ -330,9 +325,9 @@ export default function Landing() {
                 </svg>
               </div>
               <h3>
-                Telegram Bot <span className="lp-soon">SOON</span>
+                Telegram Bot
               </h3>
-              <div className="lp-card-addr">@Port369Bot · launching soon</div>
+              <div className="lp-card-addr">@Port369Bot</div>
               <p>Trade Port369 and PulseX tokens without leaving Telegram. Paste a contract, tap buy, done — built for speed on launch day.</p>
               <ul className="lp-feats">
                 <li>
@@ -360,9 +355,9 @@ export default function Landing() {
                   </span>
                 </li>
               </ul>
-              <div className="lp-card-btn" aria-disabled="true">
-                Launching soon — follow on X for the drop
-              </div>
+              <a className="lp-card-btn" href="https://x.com/PORT369PLS" target="_blank" rel="noreferrer">
+                Trade on Telegram
+              </a>
             </article>
           </div>
         </section>
@@ -414,9 +409,7 @@ export default function Landing() {
             </span>
           </a>
           <nav className="lp-foot-links" aria-label="Footer">
-            <span className="lp-foot-soon" aria-disabled="true">
-              Launchpad <span className="lp-soon">SOON</span>
-            </span>
+            <a href="https://app.port369.com">Launchpad</a>
             <a href="https://x.com/PORT369PLS" target="_blank" rel="noreferrer">
               X @PORT369PLS
             </a>
