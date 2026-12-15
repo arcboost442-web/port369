@@ -15,7 +15,7 @@ const CSS = `
 .nb *,.nb *::before,.nb *::after{box-sizing:border-box;}
 .nb a{text-decoration:none;}
 .nb .nb-logo{display:flex;align-items:center;gap:10px;flex-shrink:0;}
-.nb .nb-mark{width:36px;height:36px;border:1px solid var(--accent-border);border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--accent-gradient);box-shadow:0 8px 24px rgba(192,38,211,.28);}
+.nb .nb-mark{width:38px;height:38px;border:1px solid var(--accent-border);border-radius:10px;display:block;object-fit:cover;box-shadow:0 8px 24px rgba(192,38,211,.28);}
 .nb .nb-mark svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
 .nb .nb-logo-text{font-family:var(--font-display),var(--font-inter),sans-serif;font-size:20px;font-weight:750;letter-spacing:-0.04em;color:var(--text-primary);}
 .nb .nb-search-wrap{position:absolute;left:50%;transform:translateX(-50%);width:430px;max-width:38vw;display:flex;align-items:center;gap:6px;}
@@ -91,7 +91,8 @@ export default function Navbar() {
 
       <nav className="nb">
         <a href="/" className="nb-logo">
-          <div className="nb-mark"><svg viewBox="0 0 13 13"><polyline points="1,10 4,6 7,8 10,3 12,4.5"/></svg></div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="nb-mark" src="/logo.png" alt="Port369 logo" width={38} height={38} />
           <span className="nb-logo-text">Port369</span>
         </a>
 

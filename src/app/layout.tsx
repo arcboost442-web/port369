@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://port369.com'),
   title: 'Port369 — Fair-launch tokens on PulseChain',
   description: 'Launch and trade fair-launch bonding-curve tokens on PulseChain. Anti-snipe protection, max wallet cap, and graduation to PulseX with LP burned.',
-  icons: { icon: '/favicon.svg' },
+  icons: { icon: [{ url: '/logo.png', type: 'image/png', sizes: '512x512' }, { url: '/favicon.ico', sizes: 'any' }], apple: '/apple-touch-icon.png' },
   openGraph: {
     type: 'website',
     siteName: 'Port369',

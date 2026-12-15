@@ -29,23 +29,8 @@ export default function Footer() {
         }}
       >
         <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--text-primary)', textDecoration: 'none' }}>
-          <span
-            aria-hidden="true"
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 8,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'var(--accent-gradient)',
-              boxShadow: '0 8px 24px rgba(192,38,211,.28)',
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 13 13" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="1,10 4,6 7,8 10,3 12,4.5" />
-            </svg>
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="Port369 logo" width={30} height={30} style={{ width: 30, height: 30, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--accent-border)', boxShadow: '0 8px 24px rgba(192,38,211,.28)' }} />
           <span className="pv-display" style={{ fontSize: 16, fontWeight: 750 }}>Port369</span>
           <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>PulseChain · Chain 369</span>
         </a>
