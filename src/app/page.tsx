@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useReadContract, usePublicClient } from 'wagmi'
 import { formatUnits } from 'viem'
 import { BONDING_CURVE_ADDRESS, BONDING_CURVE_ABI } from '@/config/contracts'
@@ -68,11 +68,13 @@ interface TokenData {
   imgSrc: string
 }
 
-// FIXED: Removed volume fetch from here entirely — was causing 40 RPC calls on load
+// Loads token data incrementally: pages appended by "Load more" only fetch
+// the addresses not seen yet, so earlier pages are never re-requested.
 function useAllTokens(addresses?: readonly `0x${string}`[]) {
   const client = usePublicClient()
   const [tokens, setTokens] = useState<TokenData[]>([])
   const [loading, setLoading] = useState(true)
+  const cache = useRef(new Map<string, TokenData>())
 
   const load = useCallback(async () => {
     if (!client || !addresses) return
@@ -81,11 +83,15 @@ function useAllTokens(addresses?: readonly `0x${string}`[]) {
       setLoading(false)
       return
     }
+    const missing = addresses.filter(a => !cache.current.has(a.toLowerCase()))
+    const publish = () => setTokens(
+      addresses.map(a => cache.current.get(a.toLowerCase())).filter(Boolean) as TokenData[]
+    )
+    if (missing.length === 0) { publish(); setLoading(false); return }
 
-    // Tahap 1: data cepat (tanpa event, tanpa IPFS)
     try {
       const results = await Promise.all(
-        addresses.map(async (addr) => {
+        missing.map(async (addr) => {
           try {
             const [info, price, milestone] = await Promise.all([
               client.readContract({ address: BONDING_CURVE_ADDRESS, abi: BONDING_CURVE_ABI, functionName: 'getTokenInfo', args: [addr] }),
@@ -124,23 +130,24 @@ function useAllTokens(addresses?: readonly `0x${string}`[]) {
         })
       )
       const base = results.filter(Boolean) as TokenData[]
-      setTokens(base)
+      base.forEach(t => cache.current.set(t.address.toLowerCase(), t))
+      publish()
       setLoading(false)
 
-      // Tahap 2: volume + gambar IPFS, diisi di belakang layar
+      // Background fill: IPFS images + volume for the newly loaded tokens.
       let head: bigint | null = null
       try { head = await client.getBlockNumber() } catch {}
 
       base.forEach(async (t) => {
-        // gambar IPFS
         if (!t.imgSrc && t.metaURI?.startsWith('ipfs://')) {
           try {
             const d = await fetch(IPFS_GW + t.metaURI.slice(7)).then(r => r.json())
             const img = ipfsToHttp(d.image)
+            const cur = cache.current.get(t.address.toLowerCase())
+            if (cur) cache.current.set(t.address.toLowerCase(), { ...cur, imgSrc: img })
             setTokens(prev => prev.map(x => x.address === t.address ? { ...x, imgSrc: img } : x))
           } catch {}
         }
-        // volume
         if (head === null) return
         try {
           const from = head > BigInt(100000) ? head - BigInt(100000) : BigInt(0)
@@ -148,7 +155,9 @@ function useAllTokens(addresses?: readonly `0x${string}`[]) {
             client.getContractEvents({ address: BONDING_CURVE_ADDRESS, abi: BONDING_CURVE_ABI, eventName: 'TokensBought', args: { tokenAddr: t.address as `0x${string}` }, fromBlock: from, toBlock: head }),
             client.getContractEvents({ address: BONDING_CURVE_ADDRESS, abi: BONDING_CURVE_ABI, eventName: 'TokensSold', args: { tokenAddr: t.address as `0x${string}` }, fromBlock: from, toBlock: head }),
           ])
-          const volume = [...buys, ...sells].reduce((s, e: any) => s + num(e.args.plsIn ?? e.args.plsOut ?? BigInt(0)), 0)
+          const volume = [...buys, ...sells].reduce((sum, e: any) => sum + num(e.args.plsIn ?? e.args.plsOut ?? BigInt(0)), 0)
+          const cur = cache.current.get(t.address.toLowerCase())
+          if (cur) cache.current.set(t.address.toLowerCase(), { ...cur, volume })
           setTokens(prev => prev.map(x => x.address === t.address ? { ...x, volume } : x))
         } catch {}
       })
@@ -553,15 +562,54 @@ function ListRow({ token: t, last }: { token: TokenData; last: boolean }) {
 }
 
 // ─── main page ────────────────────────────────────────────────────────────────
+const PAGE_SIZE = 20
+
 export default function Home() {
-  const { data: topTokens, error: listError } = useReadContract({
+  const client = usePublicClient()
+  const { data: firstPage, error: listError } = useReadContract({
     address: BONDING_CURVE_ADDRESS,
     abi: BONDING_CURVE_ABI,
     functionName: 'getTokensPaginated',
-    args: [BigInt(0), BigInt(20)],
+    args: [BigInt(0), BigInt(PAGE_SIZE)],
   })
-  const { tokens, loading: tokensLoading } = useAllTokens(topTokens)
+  const { data: totalTokens } = useReadContract({
+    address: BONDING_CURVE_ADDRESS,
+    abi: BONDING_CURVE_ABI,
+    functionName: 'totalTokens',
+  })
+  const [extraPages, setExtraPages] = useState<`0x${string}`[]>([])
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState('')
+
+  const addresses = [...(firstPage ?? []), ...extraPages]
+  const { tokens, loading: tokensLoading } = useAllTokens(addresses)
   const loading = tokensLoading && !listError
+  const total = totalTokens !== undefined ? Number(totalTokens) : undefined
+  const hasMore = total !== undefined
+    ? addresses.length < total
+    : (firstPage?.length ?? 0) >= PAGE_SIZE && extraPages.length % PAGE_SIZE === 0 && addresses.length > 0
+
+  async function loadMore() {
+    if (!client || loadingMore) return
+    setLoadingMore(true)
+    setLoadMoreError('')
+    try {
+      const next = await client.readContract({
+        address: BONDING_CURVE_ADDRESS,
+        abi: BONDING_CURVE_ABI,
+        functionName: 'getTokensPaginated',
+        args: [BigInt(addresses.length), BigInt(PAGE_SIZE)],
+      }) as readonly `0x${string}`[]
+      setExtraPages(prev => {
+        const seen = new Set([...(firstPage ?? []), ...prev].map(a => a.toLowerCase()))
+        return [...prev, ...next.filter(a => !seen.has(a.toLowerCase()))]
+      })
+    } catch {
+      setLoadMoreError('Could not load more tokens. Please try again.')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
   return (
     <main style={{ background: 'transparent', minHeight: '100vh', color: 'var(--text-primary)', fontFamily: 'var(--font-inter), Inter, sans-serif' }}>
       <style>{`
@@ -599,6 +647,22 @@ export default function Home() {
             <ContendersHero tokens={tokens} />
             <TopByMcap tokens={tokens} />
             <TokenListSection tokens={tokens} />
+            {(hasMore || loadMoreError) && (
+              <div style={{ textAlign: 'center', marginTop: 20 }}>
+                {loadMoreError && (
+                  <div style={{ fontSize: 12.5, color: 'var(--danger)', marginBottom: 10 }}>{loadMoreError}</div>
+                )}
+                {hasMore && (
+                  <button onClick={loadMore} disabled={loadingMore}
+                    style={{ background: 'var(--bg-card)', border: '1px solid var(--border-strong)', color: 'var(--text-primary)', borderRadius: 9, padding: '10px 22px', fontSize: 13.5, fontWeight: 700, cursor: loadingMore ? 'wait' : 'pointer', fontFamily: 'var(--font-inter), Inter, sans-serif', opacity: loadingMore ? 0.6 : 1 }}>
+                    {loadingMore ? 'Loading…' : 'Load more tokens'}
+                  </button>
+                )}
+                <div className="pv-mono" style={{ marginTop: 10, fontSize: 11, color: 'var(--text-faint)' }}>
+                  Showing {tokens.length}{total !== undefined ? ` of ${total}` : ''} tokens
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>

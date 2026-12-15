@@ -4,17 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import {
   useAccount,
-  useConnect,
   useReadContract,
   usePublicClient,
   useWriteContract,
   useWaitForTransactionReceipt,
 } from 'wagmi'
-import { injected } from 'wagmi/connectors'
 import { erc20Abi, formatUnits, parseUnits } from 'viem'
 import { BONDING_CURVE_ADDRESS, BONDING_CURVE_ABI } from '@/config/contracts'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
+import ConnectWallet from '../../components/ConnectWallet'
 
 const CSS = `
 .tp{--bg:var(--bg-page);--bg2:var(--bg-card);--bg3:var(--bg-subtle);--bg4:var(--bg-item-hover);--border2:var(--border-strong);--border-focus:rgba(217,70,239,0.55);--text:var(--text-primary);--text2:var(--text-muted);--text3:var(--text-faint);--green-dim:rgba(23,201,116,0.12);--red:var(--danger);--red-dim:var(--danger-bg);--purple:var(--accent);--purple-dim:var(--accent-bg);--yellow:#F5A623;--r:6px;--r2:10px;--gutter:20px;font-family:var(--font-inter),Inter,sans-serif;background:transparent;color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;font-variant-numeric:tabular-nums;}
@@ -545,6 +544,191 @@ function TokenHeaderBar({ info, meta, tokenAddr, priceN, trades, symbol }: {
   )
 }
 
+
+// ── Top holders ───────────────────────────────────────────────────────────────
+// Real holder balances aggregated client-side from the token's ERC20 Transfer
+// events (eth_getLogs), scanned in block chunks from the token's deployment
+// block. Progress is cached in localStorage so repeat visits only scan new
+// blocks. If the RPC cannot serve the scan, an honest error is shown instead
+// of invented data.
+type Holder = { address: string; balance: bigint }
+
+const HOLDERS_CHUNK = BigInt(50000)
+const HOLDERS_MAX_CHUNKS = 600
+
+function HoldersCard({ tokenAddr, creator, you, refreshKey }: {
+  tokenAddr: `0x${string}`; creator?: string; you?: string; refreshKey: number
+}) {
+  const client = usePublicClient()
+  const [holders, setHolders] = useState<Holder[] | null>(null)
+  const [supply, setSupply] = useState<bigint>(BigInt(TOTAL_SUPPLY) * BigInt(10) ** BigInt(18))
+  const [status, setStatus] = useState<'loading' | 'ok' | 'partial' | 'error'>('loading')
+  const [progress, setProgress] = useState('')
+
+  useEffect(() => {
+    if (!client || !tokenAddr) return
+    let cancelled = false
+
+    async function scanChunk(
+      balances: Map<string, bigint>, from: bigint, to: bigint, depth = 0,
+    ): Promise<boolean> {
+      try {
+        const logs = await client!.getContractEvents({
+          address: tokenAddr, abi: erc20Abi, eventName: 'Transfer',
+          fromBlock: from, toBlock: to,
+        })
+        for (const log of logs as any[]) {
+          const fromAddr = (log.args.from as string).toLowerCase()
+          const toAddr = (log.args.to as string).toLowerCase()
+          const value = log.args.value as bigint
+          if (fromAddr !== ZERO) balances.set(fromAddr, (balances.get(fromAddr) ?? BigInt(0)) - value)
+          if (toAddr !== ZERO) balances.set(toAddr, (balances.get(toAddr) ?? BigInt(0)) + value)
+        }
+        return true
+      } catch {
+        // RPC range/result limits: split the chunk and retry, down to ~3k blocks.
+        if (depth >= 4 || to - from < BigInt(3000)) return false
+        const mid = from + (to - from) / BigInt(2)
+        const a = await scanChunk(balances, from, mid, depth + 1)
+        if (!a || cancelled) return a
+        return scanChunk(balances, mid + BigInt(1), to, depth + 1)
+      }
+    }
+
+    ;(async () => {
+      setStatus('loading')
+      try {
+        const head = await client.getBlockNumber()
+        try {
+          const ts = await client.readContract({ address: tokenAddr, abi: erc20Abi, functionName: 'totalSupply' })
+          if (!cancelled && ts > BigInt(0)) setSupply(ts)
+        } catch {}
+
+        // Resume from cache when available.
+        const cacheKey = 'port369-holders-' + tokenAddr.toLowerCase()
+        const balances = new Map<string, bigint>()
+        let startBlock: bigint | null = null
+        try {
+          const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null')
+          if (cached && Array.isArray(cached.balances) && typeof cached.block === 'string') {
+            for (const [addr, bal] of cached.balances) balances.set(addr, BigInt(bal))
+            startBlock = BigInt(cached.block) + BigInt(1)
+          }
+        } catch {}
+
+        if (startBlock === null) {
+          // Find the deployment block by binary-searching eth_getCode.
+          let lo = BigInt(0), hi = head
+          try {
+            while (lo < hi) {
+              const mid = (lo + hi) / BigInt(2)
+              const code = await client.getCode({ address: tokenAddr, blockNumber: mid })
+              if (code && code !== '0x') hi = mid
+              else lo = mid + BigInt(1)
+              if (cancelled) return
+            }
+            startBlock = lo
+          } catch {
+            // Archive state unavailable: scan the recent window and say so.
+            startBlock = head > BigInt(200000) ? head - BigInt(200000) : BigInt(0)
+          }
+        }
+
+        let cursor = startBlock
+        let chunks = 0
+        let complete = true
+        while (cursor <= head) {
+          if (cancelled) return
+          if (chunks >= HOLDERS_MAX_CHUNKS) { complete = false; break }
+          const to = cursor + HOLDERS_CHUNK - BigInt(1) > head ? head : cursor + HOLDERS_CHUNK - BigInt(1)
+          const ok = await scanChunk(balances, cursor, to)
+          if (!ok) { complete = false; break }
+          cursor = to + BigInt(1)
+          chunks++
+          if (chunks % 4 === 0 && !cancelled) {
+            setProgress(`Scanning transfers… block ${cursor.toLocaleString()} / ${head.toLocaleString()}`)
+          }
+        }
+        if (cancelled) return
+
+        const scannedTo = cursor - BigInt(1)
+        if (scannedTo >= startBlock) {
+          try {
+            localStorage.setItem(cacheKey, JSON.stringify({
+              block: scannedTo.toString(),
+              balances: [...balances.entries()]
+                .filter(([, b]) => b > BigInt(0))
+                .map(([a, b]) => [a, b.toString()]),
+            }))
+          } catch {}
+        }
+
+        const list = [...balances.entries()]
+          .filter(([, b]) => b > BigInt(0))
+          .map(([address, balance]) => ({ address, balance }))
+          .sort((a, b) => (a.balance === b.balance ? 0 : a.balance > b.balance ? -1 : 1))
+        setHolders(list)
+        setStatus(complete && cursor > head ? 'ok' : 'partial')
+        setProgress('')
+      } catch {
+        if (!cancelled) { setStatus('error'); setProgress('') }
+      }
+    })()
+
+    return () => { cancelled = true }
+  }, [client, tokenAddr, refreshKey])
+
+  const pctOf = (b: bigint) => supply > BigInt(0) ? Number((b * BigInt(10000)) / supply) / 100 : 0
+  const top = (holders ?? []).slice(0, 15)
+
+  return (
+    <div className="holders-card">
+      <div className="hc-head">Top holders</div>
+      {status === 'loading' && (
+        <div className="empty">{progress || 'Loading holders…'}</div>
+      )}
+      {status === 'error' && (
+        <div className="empty">Holders unavailable — the RPC could not serve the transfer history.</div>
+      )}
+      {status !== 'loading' && status !== 'error' && top.length === 0 && (
+        <div className="empty">No holders found yet.</div>
+      )}
+      {top.map((h, i) => {
+        const pct = pctOf(h.balance)
+        const isCreator = creator && h.address === creator.toLowerCase()
+        const isCurve = h.address === BONDING_CURVE_ADDRESS.toLowerCase()
+        const isYou = you && h.address === you.toLowerCase()
+        return (
+          <div className="hr" key={h.address}>
+            <span className="hr-n">{i + 1}</span>
+            <a className="hr-addr" href={`https://scan.pulsechain.com/address/${h.address}`}
+              target="_blank" rel="noreferrer" title={h.address}>
+              {isCurve ? 'Bonding curve' : short(h.address)}
+              {isCreator && <span className="hr-you">CREATOR</span>}
+              {isCurve && <span className="hr-you">CURVE</span>}
+              {isYou && <span className="hr-you">you</span>}
+            </a>
+            <div className="hr-bar-bg">
+              <div className="hr-bar-fill" style={{ width: Math.min(100, pct) + '%' }} />
+            </div>
+            <span className="hr-pct">{fmt(pct, pct < 1 ? 2 : 1)}%</span>
+          </div>
+        )
+      })}
+      {status === 'partial' && (
+        <div className="empty" style={{ padding: '10px 16px' }}>
+          Partial scan — the RPC limited the transfer history, so this list may be incomplete.
+        </div>
+      )}
+      {status === 'ok' && holders && holders.length > 15 && (
+        <div className="empty" style={{ padding: '10px 16px' }}>
+          {holders.length.toLocaleString()} holders in total
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function TokenDetail() {
   const params = useParams()
@@ -552,7 +736,6 @@ export default function TokenDetail() {
   const tokenAddr = (Array.isArray(raw) ? raw[0] : raw) as `0x${string}`
 
   const { address, isConnected } = useAccount()
-  const { connect } = useConnect()
   const client = usePublicClient()
 
   const [mode, setMode] = useState<'buy' | 'sell'>('buy')
@@ -764,8 +947,7 @@ export default function TokenDetail() {
                   ? <button className={'btn-buy' + (mode === 'sell' ? ' btn-sell-active' : '')} onClick={trade} disabled={!canTrade}>
                       {graduated ? 'Trading closed' : isPending ? 'Confirm in wallet…' : confirming ? 'Waiting…' : (mode === 'buy' ? 'Buy $' : 'Sell $') + symbol}
                     </button>
-                  : <button className="btn-buy" onClick={() => connect({ connector: injected() })}>Connect wallet</button>
-                }
+                  : <ConnectWallet className="btn-buy" style={{ width: '100%' }} />}
                 {overBalance && <div className="msg err">Amount exceeds your balance.</div>}
                 {error && <div className="msg err">{((error as {shortMessage?:string}).shortMessage ?? error.message).slice(0, 200)}</div>}
                 {isSuccess && <div className="msg ok">Transaction confirmed.</div>}
@@ -784,23 +966,7 @@ export default function TokenDetail() {
                 <div className="ic-row"><span className="ic-key">Wallet cap</span><span className="ic-val">{info?.walletCap ? '2% max' : 'Off'}</span></div>
               </div>
 
-              <div className="holders-card">
-                <div className="hc-head">Supply</div>
-                <div className="hr">
-                  <span className="hr-n">1</span>
-                  <span className="hr-addr">Bonding curve</span>
-                  <div className="hr-bar-bg"><div className="hr-bar-fill" style={{width: 100-(sold/TOTAL_SUPPLY)*100+'%', background:'var(--green)'}}/></div>
-                  <span className="hr-pct">{fmt(100-(sold/TOTAL_SUPPLY)*100, 1)}%</span>
-                </div>
-                {isConnected && (
-                  <div className="hr">
-                    <span className="hr-n">2</span>
-                    <span className="hr-addr">{short(address)}<span className="hr-you">you</span></span>
-                    <div className="hr-bar-bg"><div className="hr-bar-fill" style={{width: Math.min(100,(balN/TOTAL_SUPPLY)*100)+'%'}}/></div>
-                    <span className="hr-pct">{fmt((balN/TOTAL_SUPPLY)*100, 2)}%</span>
-                  </div>
-                )}
-              </div>
+              <HoldersCard tokenAddr={tokenAddr} creator={info?.creator} you={address} refreshKey={isSuccess ? 1 : 0} />
             </div>
           </div>
         </>

@@ -1,14 +1,12 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useAccount, useConnect, useReadContract, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
-import { injected } from 'wagmi/connectors'
+import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
 import { parseEther, formatEther } from 'viem'
 import { BONDING_CURVE_ADDRESS, BONDING_CURVE_ABI } from '@/config/contracts'
 
 export default function AdminPage() {
   const { address, isConnected } = useAccount()
-  const { connect } = useConnect()
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
 
@@ -18,54 +16,45 @@ export default function AdminPage() {
     functionName: 'owner',
   })
 
+  const isOwner = mounted && isConnected && !!owner && address?.toLowerCase() === (owner as string).toLowerCase()
+
   const { data: treasury } = useReadContract({
     address: BONDING_CURVE_ADDRESS,
     abi: BONDING_CURVE_ABI,
     functionName: 'treasury',
+    query: { enabled: isOwner },
   })
 
   const { data: deployFee } = useReadContract({
     address: BONDING_CURVE_ADDRESS,
     abi: BONDING_CURVE_ABI,
     functionName: 'DEPLOY_FEE',
+    query: { enabled: isOwner },
   })
 
   const { data: defaultGradTarget } = useReadContract({
     address: BONDING_CURVE_ADDRESS,
     abi: BONDING_CURVE_ABI,
     functionName: 'defaultGradTarget',
+    query: { enabled: isOwner },
   })
 
   const { data: summary } = useReadContract({
     address: BONDING_CURVE_ADDRESS,
     abi: BONDING_CURVE_ABI,
     functionName: 'adminSummary',
+    query: { enabled: isOwner },
   })
 
-  const isOwner = mounted && isConnected && address?.toLowerCase() === (owner as string)?.toLowerCase()
-
-if (!mounted || !isConnected) {
-    return (
-      <main style={{ background: '#0C0C0E', minHeight: '100vh', color: '#F2F2F5', fontFamily: 'Inter, sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 14, color: '#7A7A90', marginBottom: 16 }}>Connect wallet to access admin</div>
-          <button onClick={() => connect({ connector: injected() })} style={{ background: '#6E54F5', color: '#fff', border: 'none', borderRadius: 6, padding: '10px 24px', fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>
-            Connect wallet
-          </button>
-        </div>
-      </main>
-    )
-  }
-
+  // Hidden route: anyone who is not the contract owner (including visitors
+  // who have not connected) sees a plain not-found page. The owner connects
+  // through the homepage navbar first, then opens /admin.
   if (!isOwner) {
     return (
-      <main style={{ background: '#0C0C0E', minHeight: '100vh', color: '#F2F2F5', fontFamily: 'Inter, sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <main style={{ background: '#07040f', minHeight: '100vh', color: '#F2F2F5', fontFamily: 'Inter, sans-serif', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 14, color: 'var(--red, #F0455A)' }}>Access denied — not owner</div>
-          <div style={{ fontSize: 11, color: '#3E3E55', marginTop: 8, fontFamily: 'monospace' }}>
-            Connected: {address}<br/>
-            Owner: {owner as string}
-          </div>
+          <div style={{ fontSize: 15, fontWeight: 600 }}>404</div>
+          <div style={{ fontSize: 13, color: '#7A7A90', marginTop: 6 }}>This page could not be found.</div>
         </div>
       </main>
     )

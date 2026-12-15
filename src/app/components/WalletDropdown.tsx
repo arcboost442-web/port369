@@ -25,16 +25,16 @@ export default function WalletDropdown({ address, onDisconnect }: { address: str
   return (
     <div style={{ position: 'relative' }} ref={ref}>
       <button onClick={() => setOpen(o => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 7, background: open ? 'var(--accent-bg)' : 'var(--bg-subtle)', border: `1px solid ${open ? 'var(--accent-border)' : 'var(--border-strong)'}`, borderRadius: 8, padding: '4px 10px 4px 5px', cursor: 'pointer', transition: 'all 0.15s', fontFamily: 'var(--font-inter), Inter, sans-serif' }}>
-        <div style={{ width: 28, height: 28, borderRadius: 7, background: `hsl(${hue},60%,42%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, color: '#fff', flexShrink: 0, letterSpacing: 0.5 }}>
+        style={{ display: 'flex', alignItems: 'center', gap: 7, background: open ? 'var(--accent-bg)' : 'var(--bg-subtle)', border: `1px solid ${open ? 'var(--accent-border)' : 'var(--border-strong)'}`, borderRadius: 9, padding: '5px 12px 5px 5px', cursor: 'pointer', transition: 'all 0.15s', fontFamily: 'var(--font-inter), Inter, sans-serif' }}>
+        <div style={{ width: 32, height: 32, borderRadius: 8, background: `hsl(${hue},60%,42%)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 800, color: '#fff', flexShrink: 0, letterSpacing: 0.5 }}>
           {address.slice(2, 4).toUpperCase()}
         </div>
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{shortAddr}</span>
+        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>{shortAddr}</span>
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--text-faint)" strokeWidth="2.5" strokeLinecap="round" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}><polyline points="6 9 12 15 18 9"/></svg>
       </button>
 
       {open && (
-        <div style={{ position: 'fixed', top: 58, right: 20, width: 320, background: 'var(--bg-dropdown)', border: '1px solid var(--border-strong)', borderRadius: 16, boxShadow: 'var(--glass-shadow), 0 32px 80px rgba(0,0,0,0.42)', backdropFilter: 'blur(20px) saturate(1.3)', zIndex: 9999, overflow: 'hidden' }}>
+        <div style={{ position: 'fixed', top: 70, right: 24, width: 320, background: 'var(--bg-dropdown)', border: '1px solid var(--border-strong)', borderRadius: 16, boxShadow: 'var(--glass-shadow), 0 32px 80px rgba(0,0,0,0.42)', backdropFilter: 'blur(20px) saturate(1.3)', zIndex: 9999, overflow: 'hidden' }}>
           <div style={{ padding: '16px 18px 14px', display: 'flex', alignItems: 'center', gap: 12, borderBottom: '1px solid var(--border)' }}>
             <div style={{ width: 48, height: 48, borderRadius: 12, background: `linear-gradient(135deg, hsl(${hue},60%,38%), hsl(${(hue + 40) % 360},55%,30%))`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 900, color: '#fff', flexShrink: 0, letterSpacing: 1 }}>
               {address.slice(2, 4).toUpperCase()}

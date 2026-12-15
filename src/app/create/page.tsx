@@ -1,12 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useAccount, useConnect, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
-import { injected } from 'wagmi/connectors'
+import { useAccount, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
 import { parseEther, parseEventLogs } from 'viem'
 import { BONDING_CURVE_ADDRESS, BONDING_CURVE_ABI } from '@/config/contracts'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
+import ConnectWallet from '../components/ConnectWallet'
 import { uploadImageToIPFS, uploadMetaToIPFS } from '@/lib/ipfs'
 
 const CSS = `
@@ -108,7 +108,6 @@ export default function CreateToken() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
   const isConnected = mounted && walletConnected
-  const { connect } = useConnect()
   const { writeContract, data: hash, isPending, error, reset } = useWriteContract()
   const { data: receipt, isLoading: confirming, isSuccess } = useWaitForTransactionReceipt({ hash })
 
@@ -335,7 +334,7 @@ export default function CreateToken() {
                 {uploading ? 'Uploading to IPFS…' : isPending ? 'Signing…' : confirming ? 'Broadcasting…' : 'Deploy token'}
               </button>
             ) : (
-              <button className="btn-deploy" onClick={() => connect({ connector: injected() })}>Connect wallet</button>
+              <ConnectWallet className="btn-deploy" style={{ width: '100%' }} />
             )}
             <div className="deploy-sub">{formValid ? 'Wallet signature required' : 'Add a token name and ticker to deploy'}</div>
             {formError && <div className="err">{formError}</div>}

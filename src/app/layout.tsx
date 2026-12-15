@@ -8,9 +8,25 @@ const spaceGrotesk = Space_Grotesk({ variable: '--font-display', subsets: ['lati
 const jetBrainsMono = JetBrains_Mono({ variable: '--font-mono', subsets: ['latin'], display: 'swap' })
 
 export const metadata: Metadata = {
-  title: 'Port369',
-  description: 'Fair-launch token factory on PulseChain',
+  metadataBase: new URL('https://port369.com'),
+  title: 'Port369 — Fair-launch tokens on PulseChain',
+  description: 'Launch and trade fair-launch bonding-curve tokens on PulseChain. Anti-snipe protection, max wallet cap, and graduation to PulseX with LP burned.',
   icons: { icon: '/favicon.svg' },
+  openGraph: {
+    type: 'website',
+    siteName: 'Port369',
+    url: 'https://port369.com',
+    title: 'Port369 — Fair-launch tokens on PulseChain',
+    description: 'Launch and trade fair-launch bonding-curve tokens on PulseChain. Anti-snipe protection, max wallet cap, and graduation to PulseX with LP burned.',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'Port369 — Fair-launch tokens on PulseChain' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    site: '@PORT369PLS',
+    title: 'Port369 — Fair-launch tokens on PulseChain',
+    description: 'Launch and trade fair-launch bonding-curve tokens on PulseChain. Anti-snipe protection, max wallet cap, and graduation to PulseX with LP burned.',
+    images: [{ url: '/twitter-image', width: 1200, height: 630, alt: 'Port369 — Fair-launch tokens on PulseChain' }],
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
