@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import QRCode from 'qrcode'
 import { createPortal } from 'react-dom'
 import { useConnect } from 'wagmi'
 import { walletConnectEnabled, pulsechain } from '@/config/wagmi'
@@ -69,7 +70,37 @@ const CSS = `
 .cw-legal a:hover{color:var(--text-primary);text-decoration:underline}
 .cw-pill{display:inline-flex;margin-top:10px;padding:4px 12px;border-radius:999px;border:1px solid var(--border);background:var(--bg-subtle);font-size:10.5px;font-weight:700;letter-spacing:.04em;color:var(--text-muted)}
 .cw-spin{width:15px;height:15px;flex:none;border-radius:999px;border:2px solid var(--border-strong);border-top-color:var(--accent);animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cw-qrwrap{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 10px 14px}
+.cw-qrbox{width:232px;height:232px;border-radius:18px;background:#fff;display:flex;align-items:center;justify-content:center;margin:10px 0 14px;overflow:hidden}
+.cw-qrbox img{width:100%;height:100%;display:block}
+.cw-qrtitle{font-size:15px;font-weight:700}
+.cw-qrsub{font-size:12.5px;line-height:1.55;color:var(--text-muted);margin-top:6px;max-width:280px}
+.cw-qrbtns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+.cw-btn{padding:9px 16px;border-radius:999px;border:1px solid var(--border-strong);background:var(--bg-subtle);color:var(--text-primary);font-size:13px;font-weight:650;cursor:pointer}
+.cw-btn:hover{background:var(--bg-item-hover)}
+.cw-btn.primary{background:var(--accent-gradient);border-color:transparent;color:#fff}
+.cw-back{align-self:flex-start;background:none;border:none;color:var(--text-muted);font-size:13px;font-weight:650;cursor:pointer;padding:2px 4px}
+.cw-back:hover{color:var(--text-primary)}
 `
+
+// Raw provider/relay errors are never shown to users; map them to a
+// short, honest message with a next step.
+function friendlyError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err ?? '')
+  const m = msg.toLowerCase()
+  if (m.includes('publish') || m.includes('relay') || m.includes('websocket') || m.includes('socket'))
+    return "WalletConnect couldn't reach its relay service. This can happen when the site domain isn't allowlisted for the WalletConnect project, or the relay is unreachable. Please try again in a moment, or connect with a browser wallet below."
+  if (m.includes('reject') || m.includes('denied') || m.includes('cancel'))
+    return 'The connection request was rejected in your wallet. You can try again whenever you are ready.'
+  if (m.includes('timeout') || m.includes('timed out') || m.includes('expired'))
+    return 'The connection request timed out. Please try again and approve it in your wallet.'
+  if (m.includes('chain') || m.includes('network'))
+    return 'Your wallet could not switch to PulseChain (Chain ID 369). Add PulseChain in your wallet, then try again.'
+  return 'Something went wrong while connecting. Please try again, or use a browser wallet below.'
+}
+
+const QR_TIMEOUT_MS = 15000
 
 export default function ConnectWallet({
   className,
@@ -80,16 +111,24 @@ export default function ConnectWallet({
   style?: React.CSSProperties
   label?: string
 }) {
-  const { connect, connectors, isPending, error, reset } = useConnect()
+  const { connect, connectAsync, connectors, isPending, error, reset } = useConnect()
   const [open, setOpen] = useState(false)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [help, setHelp] = useState(false)
   const [pendingUid, setPendingUid] = useState<string | null>(null)
+  const [view, setView] = useState<'list' | 'qr'>('list')
+  const [qrUri, setQrUri] = useState<string | null>(null)
+  const [qrImg, setQrImg] = useState<string | null>(null)
+  const [wcError, setWcError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const attemptRef = useRef(0)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const providerRef = useRef<{ disconnect: () => Promise<void> } | null>(null)
 
   useEffect(() => {
     if (!open) return
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { attemptRef.current += 1; providerRef.current?.disconnect().catch(() => {}); setView('list'); setOpen(false) } }
     document.addEventListener('keydown', key)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -100,6 +139,15 @@ export default function ConnectWallet({
   }, [open])
 
   useEffect(() => { if (!isPending) setPendingUid(null) }, [isPending])
+
+  useEffect(() => {
+    if (!qrUri) { setQrImg(null); return }
+    let live = true
+    QRCode.toDataURL(qrUri, { width: 464, margin: 2 })
+      .then(url => { if (live) setQrImg(url) })
+      .catch(() => { if (live) setQrImg(null) })
+    return () => { live = false }
+  }, [qrUri])
 
   const wcConnector = connectors.find(c => c.id === 'walletConnect')
   const injected = connectors.filter(c => c.id !== 'walletConnect')
@@ -122,6 +170,27 @@ export default function ConnectWallet({
     return !EXCLUDED.some(x => hay.includes(x))
   })
 
+  const clearTimer = () => {
+    if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null }
+  }
+
+  const cancelWc = () => {
+    attemptRef.current += 1
+    clearTimer()
+    providerRef.current?.disconnect().catch(() => {})
+    providerRef.current = null
+    setQrUri(null)
+    setWcError(null)
+    setCopied(false)
+    reset()
+  }
+
+  const closeModal = () => {
+    if (view === 'qr') cancelWc()
+    setView('list')
+    setOpen(false)
+  }
+
   const pick = (connector: (typeof connectors)[number]) => {
     reset()
     setPendingUid(connector.uid)
@@ -130,11 +199,65 @@ export default function ConnectWallet({
     connect({ connector, chainId: pulsechain.id }, { onSuccess: () => setOpen(false) })
   }
 
+  // WalletConnect with our own QR panel: listen for the provider's
+  // display_uri and render it inside this modal (Argus-style), with a
+  // hard timeout so a relay/allowlist failure never spins forever.
+  const pickWalletConnect = async () => {
+    if (!wcConnector) return
+    const attempt = ++attemptRef.current
+    reset()
+    setView('qr')
+    setQrUri(null)
+    setWcError(null)
+    setCopied(false)
+    setPendingUid(wcConnector.uid)
+    clearTimer()
+    timerRef.current = setTimeout(() => {
+      if (attemptRef.current !== attempt) return
+      attemptRef.current += 1
+      providerRef.current?.disconnect().catch(() => {})
+      providerRef.current = null
+      setWcError("WalletConnect didn't respond within 15 seconds. The relay may be unreachable, or this site's domain may not be allowlisted for the WalletConnect project yet. Please try again, or connect with a browser wallet.")
+      reset()
+    }, QR_TIMEOUT_MS)
+    try {
+      const provider = await wcConnector.getProvider() as {
+        on: (e: string, fn: (uri: string) => void) => void
+        removeListener: (e: string, fn: (uri: string) => void) => void
+        disconnect: () => Promise<void>
+      }
+      if (attemptRef.current !== attempt) return
+      providerRef.current = provider
+      const onUri = (uri: string) => {
+        if (attemptRef.current !== attempt) return
+        clearTimer()
+        setQrUri(uri)
+      }
+      provider.on('display_uri', onUri)
+      try {
+        await connectAsync({ connector: wcConnector, chainId: pulsechain.id })
+        if (attemptRef.current !== attempt) return
+        clearTimer()
+        setView('list')
+        setQrUri(null)
+        setOpen(false)
+      } finally {
+        provider.removeListener('display_uri', onUri)
+      }
+    } catch (err) {
+      if (attemptRef.current !== attempt) return
+      clearTimer()
+      setQrUri(null)
+      setWcError(friendlyError(err))
+      reset()
+    }
+  }
+
   const pickWallet = (row: (typeof rows)[number]) => {
     if (row.connector) return pick(row.connector)
     // Not installed: WalletConnect QR covers most of these on mobile;
     // otherwise send the user to the official install page.
-    if (wcConnector) return pick(wcConnector)
+    if (wcConnector) return void pickWalletConnect()
     window.open(row.installUrl, '_blank', 'noopener,noreferrer')
   }
 
@@ -152,7 +275,7 @@ export default function ConnectWallet({
         {isPending ? 'Connecting…' : label}
       </button>
       {open && typeof document !== 'undefined' && createPortal(
-        <div className="cw-overlay" onClick={() => setOpen(false)}>
+        <div className="cw-overlay" onClick={closeModal}>
           <style>{CSS}</style>
           <div className="cw-card" role="dialog" aria-modal="true" aria-label="Connect Wallet"
             onClick={e => e.stopPropagation()}>
@@ -161,10 +284,45 @@ export default function ConnectWallet({
                 onClick={() => setHelp(h => !h)}>?</button>
               <div className="cw-title">Connect Wallet</div>
               <button className="cw-iconbtn" style={{ right: 12 }} aria-label="Close"
-                onClick={() => setOpen(false)}>×</button>
+                onClick={closeModal}>×</button>
             </div>
 
             <div className="cw-list">
+              {view === 'qr' ? (
+                <div className="cw-qrwrap">
+                  <button className="cw-back" onClick={() => { cancelWc(); setView('list') }}>‹ All wallets</button>
+                  <div className="cw-qrtitle">Scan with your wallet</div>
+                  <p className="cw-qrsub">
+                    Open a WalletConnect-compatible wallet on your phone and scan
+                    this code to connect to PulseChain.
+                  </p>
+                  <div className="cw-qrbox">
+                    {qrImg
+                      ? <img src={qrImg} alt="WalletConnect QR code" />
+                      : wcError
+                        ? <span style={{ fontSize: 26, color: 'var(--danger)' }}>!</span>
+                        : <span className="cw-spin" style={{ width: 28, height: 28 }} />}
+                  </div>
+                  {wcError
+                    ? <p className="cw-error" style={{ textAlign: 'center' }}>{wcError}</p>
+                    : <p className="cw-note" style={{ textAlign: 'center' }}>
+                        {qrUri ? 'Waiting for approval in your wallet…' : 'Preparing QR code…'}
+                      </p>}
+                  <div className="cw-qrbtns">
+                    {wcError
+                      ? <button className="cw-btn primary" onClick={() => void pickWalletConnect()}>Try again</button>
+                      : qrUri && (
+                          <button className="cw-btn" onClick={() => {
+                            navigator.clipboard?.writeText(qrUri).then(() => setCopied(true)).catch(() => {})
+                          }}>{copied ? 'Link copied' : 'Copy link'}</button>
+                        )}
+                    <button className="cw-btn" onClick={() => { cancelWc(); setView('list') }}>
+                      {wcError ? 'Back to wallets' : 'Cancel'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+              <>
               {help && (
                 <p className="cw-note">
                   A wallet holds your PLS and tokens and signs transactions for you.
@@ -176,11 +334,11 @@ export default function ConnectWallet({
                 <input className="cw-search" autoFocus placeholder="Search wallet"
                   value={query} onChange={e => setQuery(e.target.value)} />
               )}
-              {error && <p className="cw-error">{error.message.split('\n')[0]}</p>}
+              {error && view === 'list' && <p className="cw-error">{friendlyError(error)}</p>}
 
               {showWc && (
                 <button className="cw-row" disabled={!wcConnector || isPending}
-                  onClick={() => wcConnector && pick(wcConnector)}>
+                  onClick={() => void pickWalletConnect()}>
                   <span className="cw-tile"><img src="/wallets/walletconnect.png" alt="" /></span>
                   <span className="cw-name">WalletConnect</span>
                   {pendingUid === wcConnector?.uid
@@ -240,6 +398,8 @@ export default function ConnectWallet({
                   <span className="cw-name">Search Wallet</span>
                   <span className="cw-chev">›</span>
                 </button>
+              )}
+              </>
               )}
             </div>
 

@@ -27,12 +27,16 @@ export const config = createConfig({
     ...(walletConnectProjectId
       ? [walletConnect({
           projectId: walletConnectProjectId,
-          showQrModal: true,
+          // QR is rendered inside our own Connect Wallet modal from the
+          // provider's display_uri event. The provider's built-in QR
+          // modal rendered underneath our overlay (z-index 10000), so
+          // users only saw an endless spinner.
+          showQrModal: false,
           metadata: {
             name: 'Port369',
             description: 'Fair-launch token launchpad on PulseChain',
-            url: 'https://port369.com',
-            icons: ['https://port369.com/favicon.svg'],
+            url: 'https://www.port369.com',
+            icons: ['https://www.port369.com/favicon.svg'],
           },
         })]
       : []),
