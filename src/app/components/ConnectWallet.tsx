@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { createPortal } from 'react-dom'
-import { useConnect } from 'wagmi'
+import { useAccount, useConnect } from 'wagmi'
 import { walletConnectEnabled, pulsechain } from '@/config/wagmi'
 
 // Connect Wallet modal modeled on the Reown AppKit experience:
@@ -102,16 +102,12 @@ function friendlyError(err: unknown): string {
 
 const QR_TIMEOUT_MS = 15000
 
-export default function ConnectWallet({
-  className,
-  style,
-  label = 'Connect wallet',
-}: {
-  className?: string
-  style?: React.CSSProperties
-  label?: string
-}) {
+// The modal itself. Mounted once globally (see providers.tsx) so it can
+// be opened both while disconnected (Connect buttons) and while
+// connected (dropdown "Change wallet") via the port369:open-connect event.
+export function ConnectWalletModal() {
   const { connect, connectAsync, connectors, isPending, error, reset } = useConnect()
+  const { connector: activeConnector, isConnected } = useAccount()
   const [open, setOpen] = useState(false)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
@@ -275,13 +271,8 @@ export default function ConnectWallet({
     ? otherInjected.filter(c => c.name.toLowerCase().includes(q))
     : otherInjected
 
-  return (
-    <>
-      <button className={className} style={style} disabled={isPending}
-        onClick={() => { setOpen(true); setHelp(false); setSearching(false); setQuery('') }}>
-        {isPending ? 'Connecting…' : label}
-      </button>
-      {open && typeof document !== 'undefined' && createPortal(
+  if (!open || typeof document === 'undefined') return null
+  return createPortal(
         <div className="cw-overlay" onClick={closeModal}>
           <style>{CSS}</style>
           <div className="cw-card" role="dialog" aria-modal="true" aria-label="Connect Wallet"
@@ -350,7 +341,9 @@ export default function ConnectWallet({
                   <span className="cw-name">WalletConnect</span>
                   {pendingUid === wcConnector?.uid
                     ? <span className="cw-spin" />
-                    : <span className="cw-badge qr">{wcConnector ? 'QR code' : 'Unavailable'}</span>}
+                    : isConnected && wcConnector && wcConnector.uid === activeConnector?.uid
+                      ? <span className="cw-badge qr">Connected</span>
+                      : <span className="cw-badge qr">{wcConnector ? 'QR code' : 'Unavailable'}</span>}
                   <span className="cw-chev">›</span>
                 </button>
               )}
@@ -370,9 +363,11 @@ export default function ConnectWallet({
                   <span className="cw-name">{row.name}</span>
                   {pendingUid === row.connector?.uid && row.connector
                     ? <span className="cw-spin" />
-                    : row.connector
-                      ? <span className="cw-badge green">Installed</span>
-                      : null}
+                    : isConnected && row.connector && row.connector.uid === activeConnector?.uid
+                      ? <span className="cw-badge qr">Connected</span>
+                      : row.connector
+                        ? <span className="cw-badge green">Installed</span>
+                        : null}
                   <span className="cw-chev">›</span>
                 </button>
               ))}
@@ -388,7 +383,9 @@ export default function ConnectWallet({
                   <span className="cw-name">{c.id === 'injected' ? 'Browser wallet' : c.name}</span>
                   {pendingUid === c.uid
                     ? <span className="cw-spin" />
-                    : <span className="cw-badge green">Installed</span>}
+                    : isConnected && c.uid === activeConnector?.uid
+                      ? <span className="cw-badge qr">Connected</span>
+                      : <span className="cw-badge green">Installed</span>}
                   <span className="cw-chev">›</span>
                 </button>
               ))}
@@ -421,7 +418,25 @@ export default function ConnectWallet({
           </div>
         </div>,
         document.body,
-      )}
-    </>
+  )
+}
+
+// Trigger button used in the navbar / token / create pages. The modal
+// lives in providers.tsx; this only asks it to open.
+export default function ConnectWallet({
+  className,
+  style,
+  label = 'Connect wallet',
+}: {
+  className?: string
+  style?: React.CSSProperties
+  label?: string
+}) {
+  const { isPending } = useConnect()
+  return (
+    <button className={className} style={style} disabled={isPending}
+      onClick={() => window.dispatchEvent(new Event('port369:open-connect'))}>
+      {isPending ? 'Connecting…' : label}
+    </button>
   )
 }
