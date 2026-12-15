@@ -7,6 +7,8 @@ import { erc20Abi, formatUnits, isAddress } from 'viem'
 import { BONDING_CURVE_ADDRESS, BONDING_CURVE_ABI } from '@/config/contracts'
 import Navbar from '../../components/Navbar'
 import Footer from '../../components/Footer'
+import { walletHandle } from '@/lib/handle'
+import { WalletAvatar } from '../../components/WalletAvatar'
 
 const CSS = `
 .pp{--bg:var(--bg-page);--bg2:var(--bg-card);--bg3:var(--bg-subtle);--bg4:var(--bg-item-hover);--border2:var(--border-strong);--text:var(--text-primary);--text2:var(--text-muted);--text3:var(--text-faint);--purple:var(--accent);--purple-dim:var(--accent-bg);--yellow:#F5A623;--r:6px;--r2:12px;font-family:var(--font-inter),Inter,sans-serif;background:transparent;color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;font-size:14px;font-variant-numeric:tabular-nums;}
@@ -240,13 +242,11 @@ export default function ProfilePage() {
       <div className="wrap">
         {/* Profile header */}
         <div className="ph">
-          <div className="ph-av" style={{ background: `linear-gradient(135deg, hsl(${hue},60%,42%), hsl(${(hue + 40) % 360},55%,30%))` }}>
-            {profileAddr.slice(2, 4).toUpperCase()}
-          </div>
+          <WalletAvatar address={profileAddr} size={84} />
           <div className="ph-main">
-            <div className="ph-name">{short}</div>
+            <div className="ph-name">{walletHandle(profileAddr)}</div>
             <div className="ph-sub">
-              <span className="ph-addr">{profileAddr.slice(0, 10)}…{profileAddr.slice(-6)}</span>
+              <span className="ph-addr">@{walletHandle(profileAddr)} · {profileAddr.slice(0, 6)}…{profileAddr.slice(-4)}</span>
               <button className="icobtn" title="Copy address" onClick={() => { navigator.clipboard.writeText(profileAddr); setCopied(true); setTimeout(() => setCopied(false), 1400) }}>
                 {copied
                   ? <svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>

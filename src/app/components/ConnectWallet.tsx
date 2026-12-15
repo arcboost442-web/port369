@@ -140,6 +140,13 @@ export default function ConnectWallet({
 
   useEffect(() => { if (!isPending) setPendingUid(null) }, [isPending])
 
+  // Allow other UI (e.g. dropdown "Change wallet") to open this modal.
+  useEffect(() => {
+    const handler = () => { setOpen(true); setHelp(false); setSearching(false); setQuery(''); setView('list') }
+    window.addEventListener('port369:open-connect', handler)
+    return () => window.removeEventListener('port369:open-connect', handler)
+  }, [])
+
   useEffect(() => {
     if (!qrUri) { setQrImg(null); return }
     let live = true
