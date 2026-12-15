@@ -1,19 +1,23 @@
 // Deterministic display handle for a wallet address, Argus-style
 // (e.g. "keenlynxe78a"). No backend or account system: the same address
 // always produces the same handle, everywhere it is shown.
+// Word lists are English only.
 
 const ADJECTIVES = [
   'keen', 'swift', 'bold', 'calm', 'bright', 'vivid', 'lucky', 'royal',
   'silent', 'golden', 'crimson', 'violet', 'cosmic', 'rapid', 'noble', 'wild',
   'steady', 'clever', 'brave', 'mellow', 'electric', 'frosty', 'solar', 'lunar',
   'velvet', 'iron', 'crystal', 'shadow', 'amber', 'jade', 'onyx', 'scarlet',
+  'misty', 'hollow', 'radiant', 'fierce', 'gentle', 'stormy', 'solemn', 'nimble',
+  'russet', 'azure', 'ivory', 'obsidian', 'phantom', 'rogue', 'sable', 'tundra',
 ]
 
 const NOUNS = [
-  'lynx', 'falcon', 'otter', 'wolf', 'fox', 'hawk', 'tiger', 'panda',
-  'raven', 'cobra', 'orca', 'bison', 'zebra', 'marlin', 'viper', 'badger',
-  'heron', 'jaguar', 'koala', 'lemur', 'moose', 'newt', 'osprey', 'puma',
-  'quail', 'rhino', 'shark', 'tapir', 'urchin', 'vole', 'walrus', 'yak',
+  'lynx', 'falcon', 'otter', 'wolf', 'fox', 'hawk', 'tiger', 'raven',
+  'cobra', 'orca', 'bison', 'marlin', 'viper', 'badger', 'heron', 'moose',
+  'newt', 'osprey', 'puma', 'quail', 'rhino', 'shark', 'urchin', 'vole',
+  'walrus', 'yak', 'bobcat', 'condor', 'dingo', 'ermine', 'ferret', 'gecko',
+  'harrier', 'ibex', 'jackal', 'kestrel', 'lemming', 'marten', 'narwhal', 'ocelot',
 ]
 
 function hashAddress(address: string): number {
