@@ -150,7 +150,7 @@ const STEPS = {
       title: 'Start the bot',
       body: (
         <>
-          Open <code>@Port369Bot</code> in Telegram and fund your bot wallet with PLS. Your keys are encrypted and
+          Open <a href="https://t.me/Port369Bot" target="_blank" rel="noreferrer"><code>@Port369Bot</code></a> in Telegram and fund your bot wallet with PLS. Your keys are encrypted and
           exportable anytime.
         </>
       ),
@@ -254,7 +254,7 @@ export default function Landing() {
               </svg>
               Open Launchpad
             </a>
-            <a className="lp-btn" href="https://x.com/PORT369PLS" target="_blank" rel="noreferrer">
+            <a className="lp-btn" href="https://t.me/Port369Bot" target="_blank" rel="noreferrer">
               <svg viewBox="0 0 24 24">
                 <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z" />
               </svg>
@@ -327,7 +327,7 @@ export default function Landing() {
               <h3>
                 Telegram Bot
               </h3>
-              <div className="lp-card-addr">@Port369Bot</div>
+              <div className="lp-card-addr"><a href="https://t.me/Port369Bot" target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>@Port369Bot</a></div>
               <p>Trade Port369 and PulseX tokens without leaving Telegram. Paste a contract, tap buy, done — built for speed on launch day.</p>
               <ul className="lp-feats">
                 <li>
@@ -355,7 +355,7 @@ export default function Landing() {
                   </span>
                 </li>
               </ul>
-              <a className="lp-card-btn" href="https://x.com/PORT369PLS" target="_blank" rel="noreferrer">
+              <a className="lp-card-btn" href="https://t.me/Port369Bot" target="_blank" rel="noreferrer">
                 Trade on Telegram
               </a>
             </article>
@@ -412,6 +412,9 @@ export default function Landing() {
             <a href="https://app.port369.com">Launchpad</a>
             <a href="https://x.com/PORT369PLS" target="_blank" rel="noreferrer">
               X @PORT369PLS
+            </a>
+            <a href="https://t.me/Port369Bot" target="_blank" rel="noreferrer">
+              Telegram Bot
             </a>
             <a href="/docs">Docs</a>
             <a href="/terms">Terms</a>

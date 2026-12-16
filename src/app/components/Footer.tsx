@@ -1,5 +1,6 @@
 const links = [
   { label: 'X', href: 'https://x.com/PORT369PLS', external: true },
+  { label: 'Telegram Bot', href: 'https://t.me/Port369Bot', external: true },
   { label: 'Docs', href: '/docs', external: false },
   { label: 'Terms', href: '/terms', external: false },
   { label: 'Privacy', href: '/privacy', external: false },
